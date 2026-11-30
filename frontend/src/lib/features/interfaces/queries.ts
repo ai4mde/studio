@@ -92,20 +92,21 @@ export const useActorActions = (systemId: string, actorId: string | null | undef
         !!systemId,
     );
 
-    const classifiers = queryResult.data ?? [];
-    const laneActor = new Map(
-        classifiers
-            .filter((c) => c.type === "swimlane")
-            .map((c) => [c.id, (c.data as { actor?: string | null }).actor ?? null]),
-    );
+        const classifiers = queryResult.data ?? [];
+
+    // An action's swimlane now comes with its actor nested, but without the
+    // actor's id, so match the interface's actor by name
+    const actorName = (
+        classifiers.find((c) => c.id === actorId)?.data as { name?: string } | undefined
+    )?.name;
 
     const actions = classifiers
         .filter((c) => c.type === "action")
         .filter((c) => {
             // Without an actor on the interface, offer every action
             if (!actorId) return true;
-            const lane = (c.data as { swimlane?: string | null }).swimlane;
-            return !!lane && laneActor.get(lane) === actorId;
+            const lane = (c.data as { swimlane?: { actor?: { name?: string } | null } | null }).swimlane;
+            return !!actorName && lane?.actor?.name === actorName;
         })
         .map((c) => ({
             id: c.id,

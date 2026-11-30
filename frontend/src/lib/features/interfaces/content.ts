@@ -75,7 +75,7 @@ export const contentToEditor = (
             delete: s.allow_delete,
         },
         attributes: s.attributes
-            .map((sa) => attributesById[sa.attribute])
+            .map((sa) => attributesById[sa.attribute.id!])
             .filter(Boolean),
     }));
 
