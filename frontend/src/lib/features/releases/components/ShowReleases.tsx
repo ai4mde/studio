@@ -1,6 +1,6 @@
 import { useProjectReleases, type Release } from "$lib/features/releases/queries";
-import { Button, Modal, ModalClose, ModalDialog, FormControl, FormLabel, Input, Divider } from "@mui/joy";
-import { X } from "lucide-react";
+import { Button, Modal, ModalClose, ModalDialog, FormControl, FormLabel, Input, Divider, Select, Option, Dropdown, MenuButton, Menu, MenuItem, IconButton } from "@mui/joy";
+import { MoreHorizontal, X } from "lucide-react";
 import React, { useState } from "react";
 import { queryClient } from "$shared/hooks/queryClient";
 import { useMutation } from "@tanstack/react-query";
@@ -11,6 +11,7 @@ import {
     exportRelease,
     importRelease as importReleaseApi,
     restoreRelease,
+    mergeReleases,
 } from "../../../../api/metadata/releases";
 
 type Props = {
@@ -52,6 +53,14 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
     const [releaseFileToImport, setReleaseFileToImport] = useState<File | null>(null);
     const [importError, setImportError] = useState<string | null>(null);
 
+    const [mergeBase, setMergeBase] = useState<Release | null>(null);
+    const [mergeWithId, setMergeWithId] = useState<string | null>(null);
+    const [mergeName, setMergeName] = useState("");
+    const [mergeError, setMergeError] = useState<string | null>(null);
+    const [isMerging, setIsMerging] = useState(false);
+    const [mergeNotes, setMergeNotes] = useState<string[]>([]);
+    const [mergeNewNote, setMergeNewNote] = useState("");
+
     const refreshReleases = () =>
         queryClient.invalidateQueries({ queryKey: ["project", project, "releases"] });
 
@@ -73,6 +82,46 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
 
     const handleDeleteReleaseNote = (index: number) => {
         setReleaseNotes(releaseNotes.filter((_, i) => i !== index));
+    };
+
+    const openMergeModal = (release: Release) => {
+        setMergeBase(release);
+        setMergeWithId(null);
+        setMergeName("");
+        setMergeError(null);
+        setMergeNotes([]);
+        setMergeNewNote("");
+    };
+
+    const closeMergeModal = () => setMergeBase(null);
+
+    const handleMerge = async () => {
+        if (!mergeBase || !mergeWithId || !mergeName.trim()) {
+            setMergeError("Choose a version and enter a name.");
+            return;
+        }
+        setIsMerging(true);
+        setMergeError(null);
+        try {
+            await mergeReleases({
+                ground_truth_id: mergeBase.id,
+                incoming_id: mergeWithId,
+                name: mergeName.trim(),
+                description: "",
+                release_notes: mergeNotes,
+            });
+            await refreshReleases();
+            closeMergeModal();
+        } catch (error: any) {
+            const data = error?.response?.data;
+            setMergeError(
+                data?.resolution
+                    ? `${data.message} ${data.resolution}`
+                    : errorMessage(error, "Merging the versions failed."),
+            );
+        } finally {
+            setIsMerging(false);
+        }
     };
 
     const closeNewReleaseModal = () => {
@@ -234,33 +283,36 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
                                 <td className="py-2 px-4 border-b">{release.name}</td>
                                 <td className="py-2 px-4 border-b">{release.created_at}</td>
                                 <td className="py-2 px-4 border-b text-right">
-                                    <div className="flex justify-end gap-2">
-                                        <Button onClick={() => showReleaseNotes(release.release_notes)}>
-                                            Release Notes
-                                        </Button>
-
-                                        <Button
-                                            variant="outlined"
-                                            onClick={() => handleExportRelease(release)}
-                                        >
-                                            Download
-                                        </Button>
-
-                                        <Button
-                                            color="primary"
-                                            variant="solid"
-                                            onClick={() => handleLoadRelease(release.id)}
-                                        >
-                                            Load
-                                        </Button>
-
-                                        <Button
-                                            color="danger"
-                                            variant="solid"
-                                            onClick={() => handleDeleteRelease(release.id)}
-                                        >
-                                            Delete
-                                        </Button>
+                                    <div className="flex justify-end">
+                                        <Dropdown>
+                                            <MenuButton
+                                                slots={{ root: IconButton }}
+                                                slotProps={{ root: { variant: "plain", size: "sm" } }}
+                                                aria-label={`Actions for ${release.name}`}
+                                            >
+                                                <MoreHorizontal size={18} />
+                                            </MenuButton>
+                                            <Menu placement="bottom-end">
+                                                <MenuItem onClick={() => showReleaseNotes(release.release_notes)}>
+                                                    Release notes
+                                                </MenuItem>
+                                                <MenuItem onClick={() => handleExportRelease(release)}>
+                                                    Download
+                                                </MenuItem>
+                                                <MenuItem onClick={() => handleLoadRelease(release.id)}>
+                                                    Load
+                                                </MenuItem>
+                                                <MenuItem
+                                                    disabled={releases.length < 2}
+                                                    onClick={() => openMergeModal(release)}
+                                                >
+                                                    Merge
+                                                </MenuItem>
+                                                <MenuItem color="danger" onClick={() => handleDeleteRelease(release.id)}>
+                                                    Delete
+                                                </MenuItem>
+                                            </Menu>
+                                        </Dropdown>
                                     </div>
                                 </td>
                             </tr>
@@ -414,6 +466,84 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
                     <h3 className="text-sm text-red-500">
                         Warning: this will delete all prototypes of this system!
                     </h3>
+                </ModalDialog>
+            </Modal>
+
+            <Modal open={!!mergeBase} onClose={closeMergeModal}>
+                <ModalDialog>
+                    <ModalClose />
+                    <div className="flex min-w-96 flex-col gap-4 p-2">
+                        <h2 className="font-bold text-lg">Merge {mergeBase?.name}</h2>
+
+                        <FormControl required>
+                            <FormLabel>Choose version to merge with</FormLabel>
+                            <Select
+                                placeholder="Select a version..."
+                                value={mergeWithId}
+                                onChange={(_, value) => setMergeWithId(value)}
+                            >
+                                {releases
+                                    .filter((r) => r.id !== mergeBase?.id)
+                                    .map((r) => (
+                                        <Option key={r.id} value={r.id}>
+                                            {r.name} ({new Date(r.created_at).toLocaleString()})
+                                        </Option>
+                                    ))}
+                            </Select>
+                        </FormControl>
+
+                        <FormControl required>
+                            <FormLabel>Name of the merged version</FormLabel>
+                            <Input
+                                placeholder="v0.0.2"
+                                value={mergeName}
+                                onChange={(e) => setMergeName(e.target.value)}
+                            />
+                        </FormControl>
+
+                        <FormControl>
+                            <FormLabel>Version notes</FormLabel>
+
+                            {mergeNotes.map((note, index) => (
+                                <div key={`${note}-${index}`} className="flex flex-row gap-4">
+                                    <p>
+                                        {index + 1}. {note}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setMergeNotes(mergeNotes.filter((_, i) => i !== index))}
+                                    >
+                                        <X />
+                                    </button>
+                                </div>
+                            ))}
+
+                            <div className="mt-2 flex flex-row gap-2">
+                                <Input
+                                    placeholder="Write version note..."
+                                    value={mergeNewNote}
+                                    onChange={(e) => setMergeNewNote(e.target.value)}
+                                />
+                                <Button
+                                    type="button"
+                                    variant="outlined"
+                                    onClick={() => {
+                                        if (!mergeNewNote.trim()) return;
+                                        setMergeNotes([...mergeNotes, mergeNewNote.trim()]);
+                                        setMergeNewNote("");
+                                    }}
+                                >
+                                    Add
+                                </Button>
+                            </div>
+                        </FormControl>
+
+                        {mergeError && <p className="text-sm text-red-500">{mergeError}</p>}
+
+                        <Button onClick={handleMerge} loading={isMerging}>
+                            Continue
+                        </Button>
+                    </div>
                 </ModalDialog>
             </Modal>
         </>

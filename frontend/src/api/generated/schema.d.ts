@@ -1140,6 +1140,7 @@ export interface components {
         };
         /** ActionRead */
         ActionRead: {
+            swimlane: components["schemas"]["SwimlaneRead"] | null;
             /** Name */
             name: string;
             /**
@@ -1149,7 +1150,6 @@ export interface components {
             is_automatic: boolean;
             /** Custom Code */
             custom_code?: string | null;
-            swimlane: components["schemas"]["SwimlaneRead"] | null;
         };
         /** ActorClassifierRead */
         ActorClassifierRead: {
@@ -1169,13 +1169,14 @@ export interface components {
         };
         /** ActorRead */
         ActorRead: {
-            /** Name */
-            name: string;
             /** Boundary */
             boundary?: string | null;
+            /** Name */
+            name: string;
         };
         /** AttributeRead */
         AttributeRead: {
+            enum: components["schemas"]["EnumRead"] | null;
             /** Id */
             id?: string | null;
             /** Name */
@@ -1187,7 +1188,6 @@ export interface components {
              * @default false
              */
             derived: boolean;
-            enum: components["schemas"]["EnumRead"] | null;
             /** Description */
             description?: string | null;
             /** Body */
@@ -1283,10 +1283,10 @@ export interface components {
         };
         /** EnumRead */
         EnumRead: {
-            /** Name */
-            name: string;
             /** Literals */
             literals: components["schemas"]["EnumLiteralRead"][];
+            /** Name */
+            name: string;
         };
         /** EventClassifierRead */
         EventClassifierRead: {
@@ -1306,10 +1306,10 @@ export interface components {
         };
         /** EventRead */
         EventRead: {
-            /** Name */
-            name: string;
             /** Signal */
             signal?: string | null;
+            /** Name */
+            name: string;
         };
         /** FinalClassifierRead */
         FinalClassifierRead: {
@@ -1430,10 +1430,10 @@ export interface components {
         };
         /** ObjectRead */
         ObjectRead: {
-            /** Name */
-            name: string;
             /** Uml Class */
             uml_class?: string | null;
+            /** Name */
+            name: string;
             /** State */
             state?: string | null;
         };
@@ -1489,6 +1489,11 @@ export interface components {
         };
         /** SwimlaneRead */
         SwimlaneRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Parent */
             parent?: string | null;
             actor: components["schemas"]["ActorRead"] | null;
@@ -1497,16 +1502,16 @@ export interface components {
         };
         /** SwimlaneTreeRead */
         SwimlaneTreeRead: {
-            /** Parent */
-            parent?: string | null;
-            actor: components["schemas"]["ActorRead"] | null;
-            /** Component */
-            component?: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Parent */
+            parent?: string | null;
+            actor: components["schemas"]["ActorRead"] | null;
+            /** Component */
+            component?: string | null;
             /** Children */
             children: components["schemas"]["SwimlaneTreeRead"][];
         };
@@ -1551,10 +1556,10 @@ export interface components {
         };
         /** UsecaseRead */
         UsecaseRead: {
-            /** Name */
-            name: string;
             /** Boundary */
             boundary?: string | null;
+            /** Name */
+            name: string;
         };
         /** ClassClassifierRead */
         metadata__api__schemas__builders__ClassClassifierRead: {
@@ -1606,12 +1611,12 @@ export interface components {
         };
         /** ClassClassifierRead */
         metadata__api__schemas__classifier__class_diagram__ClassClassifierRead: {
-            /** Name */
-            name: string;
             /** Attributes */
             attributes: components["schemas"]["AttributeRead"][];
             /** Operations */
             operations: components["schemas"]["OperationRead"][];
+            /** Name */
+            name: string;
         };
         /** InterfaceClassifierRead */
         metadata__api__schemas__classifier__class_diagram__InterfaceClassifierRead: {
@@ -1625,6 +1630,8 @@ export interface components {
         };
         /** AttributeCreate */
         AttributeCreate: {
+            /** Enum Id */
+            enum_id?: string | null;
             /** Name */
             name: string;
             /** Type */
@@ -1638,11 +1645,11 @@ export interface components {
             description?: string | null;
             /** Body */
             body?: string | null;
-            /** Enum Id */
-            enum_id?: string | null;
         };
         /** AttributeUpdate */
         AttributeUpdate: {
+            /** Enum Id */
+            enum_id?: string | null;
             /** Name */
             name?: string | null;
             /** Type */
@@ -1656,8 +1663,6 @@ export interface components {
             description?: string | null;
             /** Body */
             body?: string | null;
-            /** Enum Id */
-            enum_id?: string | null;
         };
         /** OperationCreate */
         OperationCreate: {
@@ -1755,6 +1760,14 @@ export interface components {
         };
         /** InterfaceRead */
         InterfaceRead: {
+            /** Actor */
+            actor?: string | null;
+            /** Pages */
+            pages: components["schemas"]["PageRead"][];
+            /** Categories */
+            categories: components["schemas"]["CategoryRead"][];
+            /** Sections */
+            sections: components["schemas"]["SectionComponentRead"][];
             /** Id */
             id?: string | null;
             /**
@@ -1766,8 +1779,6 @@ export interface components {
             name: string;
             /** Description */
             description: string;
-            /** Actor */
-            actor?: string | null;
             /**
              * Radius
              * @default 0
@@ -1798,15 +1809,13 @@ export interface components {
              * @default true
              */
             manager_access: boolean;
-            /** Pages */
-            pages: components["schemas"]["PageRead"][];
-            /** Categories */
-            categories: components["schemas"]["CategoryRead"][];
-            /** Sections */
-            sections: components["schemas"]["SectionComponentRead"][];
         };
         /** PageRead */
         PageRead: {
+            /** Action */
+            action?: string | null;
+            /** Page Sections */
+            page_sections: components["schemas"]["PageSectionRead"][];
             /** Id */
             id?: string | null;
             /**
@@ -1821,12 +1830,8 @@ export interface components {
              * @default normal
              */
             type: string;
-            /** Action */
-            action?: string | null;
             /** Category */
             category?: string | null;
-            /** Page Sections */
-            page_sections: components["schemas"]["PageSectionRead"][];
         };
         /** PageSectionRead */
         PageSectionRead: {
@@ -1848,6 +1853,7 @@ export interface components {
         };
         /** SectionAttributeRead */
         SectionAttributeRead: {
+            attribute: components["schemas"]["AttributeRead"];
             /** Id */
             id?: string | null;
             /**
@@ -1855,7 +1861,6 @@ export interface components {
              * Format: uuid
              */
             section: string;
-            attribute: components["schemas"]["AttributeRead"];
             /**
              * Order
              * @default 0
@@ -1864,6 +1869,12 @@ export interface components {
         };
         /** SectionComponentRead */
         SectionComponentRead: {
+            /** Uml Class */
+            uml_class?: string | null;
+            /** Attributes */
+            attributes: components["schemas"]["SectionAttributeRead"][];
+            /** Operations */
+            operations: components["schemas"]["SectionOperationRead"][];
             /** Id */
             id?: string | null;
             /**
@@ -1878,8 +1889,6 @@ export interface components {
              * @default
              */
             text: string | null;
-            /** Uml Class */
-            uml_class?: string | null;
             /**
              * Allow Create
              * @default false
@@ -1895,13 +1904,10 @@ export interface components {
              * @default false
              */
             allow_delete: boolean;
-            /** Attributes */
-            attributes: components["schemas"]["SectionAttributeRead"][];
-            /** Operations */
-            operations: components["schemas"]["SectionOperationRead"][];
         };
         /** SectionOperationRead */
         SectionOperationRead: {
+            operation: components["schemas"]["OperationRead"];
             /** Id */
             id?: string | null;
             /**
@@ -1909,10 +1915,11 @@ export interface components {
              * Format: uuid
              */
             section: string;
-            operation: components["schemas"]["OperationRead"];
         };
         /** InterfaceCreate */
         InterfaceCreate: {
+            /** Actor Id */
+            actor_id?: string | null;
             /**
              * System
              * Format: uuid
@@ -1922,8 +1929,6 @@ export interface components {
             name: string;
             /** Description */
             description: string;
-            /** Actor Id */
-            actor_id?: string | null;
             /**
              * Radius
              * @default 0
@@ -1957,12 +1962,12 @@ export interface components {
         };
         /** InterfaceUpdate */
         InterfaceUpdate: {
+            /** Actor Id */
+            actor_id?: string | null;
             /** Name */
             name?: string | null;
             /** Description */
             description?: string | null;
-            /** Actor Id */
-            actor_id?: string | null;
             /**
              * Radius
              * @default 0
@@ -1996,6 +2001,8 @@ export interface components {
         };
         /** PageCreate */
         PageCreate: {
+            /** Action Id */
+            action_id?: string | null;
             /**
              * Interface
              * Format: uuid
@@ -2008,13 +2015,13 @@ export interface components {
              * @default normal
              */
             type: string;
-            /** Action Id */
-            action_id?: string | null;
             /** Category */
             category_id?: string | null;
         };
         /** PageUpdate */
         PageUpdate: {
+            /** Action Id */
+            action_id?: string | null;
             /** Name */
             name?: string | null;
             /**
@@ -2022,8 +2029,6 @@ export interface components {
              * @default normal
              */
             type: string | null;
-            /** Action Id */
-            action_id?: string | null;
             /** Category */
             category_id?: string | null;
         };
@@ -2044,6 +2049,8 @@ export interface components {
         };
         /** SectionComponentCreate */
         SectionComponentCreate: {
+            /** Uml Class Id */
+            uml_class_id?: string | null;
             /**
              * Interface
              * Format: uuid
@@ -2056,8 +2063,6 @@ export interface components {
              * @default
              */
             text: string | null;
-            /** Uml Class Id */
-            uml_class_id?: string | null;
             /**
              * Allow Create
              * @default false
@@ -2076,6 +2081,8 @@ export interface components {
         };
         /** SectionComponentUpdate */
         SectionComponentUpdate: {
+            /** Uml Class Id */
+            uml_class_id?: string | null;
             /** Name */
             name?: string | null;
             /**
@@ -2083,8 +2090,6 @@ export interface components {
              * @default
              */
             text: string | null;
-            /** Uml Class Id */
-            uml_class_id?: string | null;
             /**
              * Allow Create
              * @default false
@@ -2180,6 +2185,8 @@ export interface components {
         };
         /** ProjectRead */
         ProjectRead: {
+            /** Systems */
+            systems: components["schemas"]["SystemList"][];
             /** Id */
             id?: string | null;
             /** Name */
@@ -2189,8 +2196,6 @@ export interface components {
              * @default
              */
             description: string | null;
-            /** Systems */
-            systems: components["schemas"]["SystemList"][];
         };
         /** SystemList */
         SystemList: {
@@ -2306,6 +2311,8 @@ export interface components {
         };
         /** SystemRead */
         SystemRead: {
+            /** Diagrams */
+            diagrams: components["schemas"]["DiagramRead"][];
             /** Id */
             id?: string | null;
             /** Name */
@@ -2320,8 +2327,6 @@ export interface components {
              * Format: uuid
              */
             project: string;
-            /** Diagrams */
-            diagrams: components["schemas"]["DiagramRead"][];
         };
         /** SystemUpdate */
         SystemUpdate: {
@@ -2335,6 +2340,11 @@ export interface components {
         };
         /** SystemCreate */
         SystemCreate: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
             /** Name */
             name: string;
             /**
@@ -2342,14 +2352,11 @@ export interface components {
              * @default
              */
             description: string | null;
-            /**
-             * Project Id
-             * Format: uuid
-             */
-            project_id: string;
         };
         /** NodeRead */
         NodeRead: {
+            /** Classifier */
+            classifier: components["schemas"]["metadata__api__schemas__builders__ClassClassifierRead"] | components["schemas"]["SignalClassifierRead"] | components["schemas"]["EnumClassifierRead"] | components["schemas"]["metadata__api__schemas__builders__InterfaceClassifierRead"] | components["schemas"]["UsecaseClassifierRead"] | components["schemas"]["ActorClassifierRead"] | components["schemas"]["System_BoundaryClassifierRead"] | components["schemas"]["SwimlaneClassifierRead"] | components["schemas"]["ActionClassifierRead"] | components["schemas"]["DecisionClassifierRead"] | components["schemas"]["FinalClassifierRead"] | components["schemas"]["ForkClassifierRead"] | components["schemas"]["InitialClassifierRead"] | components["schemas"]["JoinClassifierRead"] | components["schemas"]["MergeClassifierRead"] | components["schemas"]["ObjectClassifierRead"] | components["schemas"]["EventClassifierRead"] | components["schemas"]["metadata__api__schemas__builders__SystemClassifierRead"] | components["schemas"]["ContainerClassifierRead"] | components["schemas"]["ComponentClassifierRead"];
             /** Id */
             id?: string | null;
             /**
@@ -2357,8 +2364,6 @@ export interface components {
              * Format: uuid
              */
             diagram: string;
-            /** Classifier */
-            classifier: components["schemas"]["metadata__api__schemas__builders__ClassClassifierRead"] | components["schemas"]["SignalClassifierRead"] | components["schemas"]["EnumClassifierRead"] | components["schemas"]["metadata__api__schemas__builders__InterfaceClassifierRead"] | components["schemas"]["UsecaseClassifierRead"] | components["schemas"]["ActorClassifierRead"] | components["schemas"]["System_BoundaryClassifierRead"] | components["schemas"]["SwimlaneClassifierRead"] | components["schemas"]["ActionClassifierRead"] | components["schemas"]["DecisionClassifierRead"] | components["schemas"]["FinalClassifierRead"] | components["schemas"]["ForkClassifierRead"] | components["schemas"]["InitialClassifierRead"] | components["schemas"]["JoinClassifierRead"] | components["schemas"]["MergeClassifierRead"] | components["schemas"]["ObjectClassifierRead"] | components["schemas"]["EventClassifierRead"] | components["schemas"]["metadata__api__schemas__builders__SystemClassifierRead"] | components["schemas"]["ContainerClassifierRead"] | components["schemas"]["ComponentClassifierRead"];
             /** Parent */
             parent?: string | null;
             /**
@@ -2391,6 +2396,8 @@ export interface components {
         };
         /** ActionCreate */
         ActionCreate: {
+            /** Swimlane Id */
+            swimlane_id?: string | null;
             /** Name */
             name: string;
             /**
@@ -2400,8 +2407,6 @@ export interface components {
             is_automatic: boolean;
             /** Custom Code */
             custom_code?: string | null;
-            /** Swimlane Id */
-            swimlane_id?: string | null;
         };
         /** ActorClassifierCreate */
         ActorClassifierCreate: {
@@ -2414,10 +2419,10 @@ export interface components {
         };
         /** ActorCreate */
         ActorCreate: {
-            /** Name */
-            name: string;
             /** Boundary Id */
             boundary_id?: string | null;
+            /** Name */
+            name: string;
         };
         /** ClassifierCreate */
         ClassifierCreate: components["schemas"]["metadata__api__schemas__builders__ClassClassifierCreate"] | components["schemas"]["SignalClassifierCreate"] | components["schemas"]["EnumClassifierCreate"] | components["schemas"]["metadata__api__schemas__builders__InterfaceClassifierCreate"] | components["schemas"]["UsecaseClassifierCreate"] | components["schemas"]["ActorClassifierCreate"] | components["schemas"]["System_BoundaryClassifierCreate"] | components["schemas"]["SwimlaneClassifierCreate"] | components["schemas"]["ActionClassifierCreate"] | components["schemas"]["DecisionClassifierCreate"] | components["schemas"]["FinalClassifierCreate"] | components["schemas"]["ForkClassifierCreate"] | components["schemas"]["InitialClassifierCreate"] | components["schemas"]["JoinClassifierCreate"] | components["schemas"]["MergeClassifierCreate"] | components["schemas"]["ObjectClassifierCreate"] | components["schemas"]["EventClassifierCreate"] | components["schemas"]["metadata__api__schemas__builders__SystemClassifierCreate"] | components["schemas"]["ContainerClassifierCreate"] | components["schemas"]["ComponentClassifierCreate"];
@@ -2469,10 +2474,10 @@ export interface components {
         };
         /** EnumCreate */
         EnumCreate: {
-            /** Name */
-            name: string;
             /** Literals */
             literals: components["schemas"]["EnumLiteralCreate"][];
+            /** Name */
+            name: string;
         };
         /** EventClassifierCreate */
         EventClassifierCreate: {
@@ -2485,10 +2490,10 @@ export interface components {
         };
         /** EventCreate */
         EventCreate: {
-            /** Name */
-            name: string;
             /** Signal Id */
             signal_id?: string | null;
+            /** Name */
+            name: string;
         };
         /** FinalClassifierCreate */
         FinalClassifierCreate: {
@@ -2558,6 +2563,9 @@ export interface components {
         };
         /** NodeCreate */
         NodeCreate: {
+            classifier?: components["schemas"]["ClassifierCreate"] | null;
+            /** Classifier Id */
+            classifier_id?: string | null;
             /** Parent */
             parent_id?: string | null;
             /**
@@ -2578,9 +2586,6 @@ export interface components {
             color?: string | null;
             /** Font */
             font?: string | null;
-            classifier?: components["schemas"]["ClassifierCreate"] | null;
-            /** Classifier Id */
-            classifier_id?: string | null;
         };
         /** ObjectClassifierCreate */
         ObjectClassifierCreate: {
@@ -2593,10 +2598,10 @@ export interface components {
         };
         /** ObjectCreate */
         ObjectCreate: {
-            /** Name */
-            name: string;
             /** Uml Class Id */
             uml_class_id?: string | null;
+            /** Name */
+            name: string;
             /** State */
             state?: string | null;
         };
@@ -2659,10 +2664,10 @@ export interface components {
         };
         /** UsecaseCreate */
         UsecaseCreate: {
-            /** Name */
-            name: string;
             /** Boundary Id */
             boundary_id?: string | null;
+            /** Name */
+            name: string;
         };
         /** ClassClassifierCreate */
         metadata__api__schemas__builders__ClassClassifierCreate: {
@@ -2713,6 +2718,9 @@ export interface components {
         };
         /** NodeUpdate */
         NodeUpdate: {
+            classifier?: components["schemas"]["ClassifierUpdate"] | null;
+            /** Classifier Id */
+            classifier_id?: string | null;
             /** Parent */
             parent_id?: string | null;
             /**
@@ -2733,12 +2741,11 @@ export interface components {
             color?: string | null;
             /** Font */
             font?: string | null;
-            classifier?: components["schemas"]["ClassifierUpdate"] | null;
-            /** Classifier Id */
-            classifier_id?: string | null;
         };
         /** AssociationRead */
         AssociationRead: {
+            multiplicity: components["schemas"]["MultiplicitySchema"];
+            labels: components["schemas"]["EndpointLabelSchema"];
             /**
              * Derived
              * @default false
@@ -2749,8 +2756,6 @@ export interface components {
              * @default
              */
             label: string | null;
-            multiplicity: components["schemas"]["MultiplicitySchema"];
-            labels: components["schemas"]["EndpointLabelSchema"];
         };
         /** AssociationRelationRead */
         AssociationRelationRead: {
@@ -2780,13 +2785,13 @@ export interface components {
         };
         /** CompositionRead */
         CompositionRead: {
+            multiplicity: components["schemas"]["MultiplicitySchema"];
+            labels: components["schemas"]["EndpointLabelSchema"];
             /**
              * Label
              * @default
              */
             label: string | null;
-            multiplicity: components["schemas"]["MultiplicitySchema"];
-            labels: components["schemas"]["EndpointLabelSchema"];
         };
         /** CompositionRelationRead */
         CompositionRelationRead: {
@@ -2816,6 +2821,7 @@ export interface components {
         };
         /** ControlFlowRead */
         ControlFlowRead: {
+            attribute: components["schemas"]["AttributeRead"] | null;
             /**
              * Guard
              * @default
@@ -2828,7 +2834,6 @@ export interface components {
              * @default false
              */
             is_else: boolean;
-            attribute: components["schemas"]["AttributeRead"] | null;
             /**
              * Operator
              * @default
@@ -2916,26 +2921,8 @@ export interface components {
         };
         /** EdgeRead */
         EdgeRead: {
-            /** Id */
-            id?: string | null;
-            /**
-             * Diagram
-             * Format: uuid
-             */
-            diagram: string;
             /** Relation */
             relation: components["schemas"]["AssociationRelationRead"] | components["schemas"]["GeneralizationRelationRead"] | components["schemas"]["CompositionRelationRead"] | components["schemas"]["DependencyRelationRead"] | components["schemas"]["ControlflowRelationRead"] | components["schemas"]["InteractionRelationRead"] | components["schemas"]["ExtensionRelationRead"] | components["schemas"]["InclusionRelationRead"] | components["schemas"]["metadata__api__schemas__builders__InterfaceRelationRead"];
-            /** Width */
-            width?: number | null;
-            /** Color */
-            color?: string | null;
-            /** Font */
-            font?: string | null;
-            /**
-             * Rounded
-             * @default false
-             */
-            rounded: boolean;
             /**
              * Source
              * Format: uuid
@@ -2948,6 +2935,24 @@ export interface components {
             target: string;
             /** Control Points */
             control_points: components["schemas"]["ControlPoint"][];
+            /** Id */
+            id?: string | null;
+            /**
+             * Diagram
+             * Format: uuid
+             */
+            diagram: string;
+            /** Width */
+            width?: number | null;
+            /** Color */
+            color?: string | null;
+            /** Font */
+            font?: string | null;
+            /**
+             * Rounded
+             * @default false
+             */
+            rounded: boolean;
         };
         /** EndpointLabelSchema */
         EndpointLabelSchema: {
@@ -3112,6 +3117,8 @@ export interface components {
         };
         /** AssociationCreate */
         AssociationCreate: {
+            multiplicity: components["schemas"]["MultiplicitySchema"];
+            labels?: components["schemas"]["EndpointLabelSchema"] | null;
             /**
              * Derived
              * @default false
@@ -3122,8 +3129,6 @@ export interface components {
              * @default
              */
             label: string | null;
-            multiplicity: components["schemas"]["MultiplicitySchema"];
-            labels?: components["schemas"]["EndpointLabelSchema"] | null;
         };
         /** AssociationRelationCreate */
         AssociationRelationCreate: {
@@ -3136,13 +3141,13 @@ export interface components {
         };
         /** CompositionCreate */
         CompositionCreate: {
+            multiplicity: components["schemas"]["MultiplicitySchema"];
+            labels?: components["schemas"]["EndpointLabelSchema"] | null;
             /**
              * Label
              * @default
              */
             label: string | null;
-            multiplicity: components["schemas"]["MultiplicitySchema"];
-            labels?: components["schemas"]["EndpointLabelSchema"] | null;
         };
         /** CompositionRelationCreate */
         CompositionRelationCreate: {
@@ -3213,17 +3218,6 @@ export interface components {
         };
         /** EdgeCreate */
         EdgeCreate: {
-            /** Width */
-            width?: number | null;
-            /** Color */
-            color?: string | null;
-            /** Font */
-            font?: string | null;
-            /**
-             * Rounded
-             * @default false
-             */
-            rounded: boolean | null;
             relation: components["schemas"]["RelationCreate"];
             /**
              * Source Id
@@ -3235,6 +3229,17 @@ export interface components {
              * Format: uuid
              */
             target_id: string;
+            /** Width */
+            width?: number | null;
+            /** Color */
+            color?: string | null;
+            /** Font */
+            font?: string | null;
+            /**
+             * Rounded
+             * @default false
+             */
+            rounded: boolean | null;
         };
         /** ExtensionRelationCreate */
         ExtensionRelationCreate: {
@@ -3292,6 +3297,9 @@ export interface components {
         };
         /** EdgeUpdate */
         EdgeUpdate: {
+            relation?: components["schemas"]["RelationUpdate"] | null;
+            /** Control Points */
+            control_points?: components["schemas"]["ControlPoint"][] | null;
             /** Width */
             width?: number | null;
             /** Color */
@@ -3303,9 +3311,6 @@ export interface components {
              * @default false
              */
             rounded: boolean | null;
-            relation?: components["schemas"]["RelationUpdate"] | null;
-            /** Control Points */
-            control_points?: components["schemas"]["ControlPoint"][] | null;
         };
         /** RelationUpdate */
         RelationUpdate: {
@@ -3315,6 +3320,11 @@ export interface components {
         /** DiagramCreate */
         DiagramCreate: {
             /**
+             * System Id
+             * Format: uuid
+             */
+            system_id: string;
+            /**
              * Name
              * @default Diagram
              */
@@ -3323,11 +3333,6 @@ export interface components {
             description?: string | null;
             /** Type */
             type: string;
-            /**
-             * System Id
-             * Format: uuid
-             */
-            system_id: string;
         };
         /** DiagramReadFull */
         DiagramReadFull: {
@@ -3434,19 +3439,21 @@ export interface components {
         };
         /** PrototypeCreate */
         PrototypeCreate: {
+            /**
+             * System Id
+             * Format: uuid
+             */
+            system_id: string;
+            /** Interface Ids */
+            interface_ids: string[];
+            /** Use Authentication */
+            use_authentication: boolean;
+            /** Database Prototype Name */
+            database_prototype_name?: string | null;
             /** Name */
             name: string;
             /** Description */
             description: string;
-            /**
-             * System
-             * Format: uuid
-             */
-            system_id: string;
-            /** Database Hash */
-            database_hash?: string | null;
-            /** Metadata */
-            metadata?: Record<string, never>;
         };
         /** PrototypeUpdate */
         PrototypeUpdate: {
@@ -3454,13 +3461,6 @@ export interface components {
             name: string;
             /** Description */
             description: string;
-            /**
-             * System
-             * Format: uuid
-             */
-            system_id: string;
-            /** Database Hash */
-            database_hash?: string | null;
         };
     };
     responses: never;
@@ -5458,9 +5458,7 @@ export interface operations {
     };
     generator_api_routes_prototype_create_prototype: {
         parameters: {
-            query?: {
-                database_prototype_name?: string | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;

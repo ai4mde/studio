@@ -82,3 +82,15 @@ export async function restoreRelease(
     );
     return data;
 }
+
+export type ReleaseMerge = components["schemas"]["ReleaseMerge"];
+
+// Merge two versions into a new one. When they can't be merged, the backend
+// answers 409 with { code, message, resolution, details }.
+export async function mergeReleases(payload: ReleaseMerge): Promise<ReleaseList> {
+    const { data } = await apiClient.post<ReleaseList>(
+        "/v1/metadata/releases/merge/",
+        payload
+    );
+    return data;
+}
