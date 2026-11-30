@@ -10,7 +10,6 @@ import {
     deleteRelease,
     exportRelease,
     importRelease as importReleaseApi,
-    importSystemsRelease as importSystemsReleaseApi,
     restoreRelease,
 } from "../../../../api/metadata/releases";
 
@@ -18,7 +17,7 @@ type Props = {
     project: string;
 };
 
-type ReleaseMode = "project" | "file" | "systems";
+type ReleaseMode = "project" | "file";
 
 type ReleaseInput = {
     name: string;
@@ -51,7 +50,6 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
     const [mode, setMode] = useState<ReleaseMode>("project");
 
     const [releaseFileToImport, setReleaseFileToImport] = useState<File | null>(null);
-    const [systemsFileToImport, setSystemsFileToImport] = useState<File | null>(null);
     const [importError, setImportError] = useState<string | null>(null);
 
     const refreshReleases = () =>
@@ -83,17 +81,11 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
         setNewNote("");
         setMode("project");
         setReleaseFileToImport(null);
-        setSystemsFileToImport(null);
         setImportError(null);
     };
 
     const handleReleaseFileChange = (file: File | null) => {
         setReleaseFileToImport(file);
-        setImportError(null);
-    };
-
-    const handleSystemsFileChange = (file: File | null) => {
-        setSystemsFileToImport(file);
         setImportError(null);
     };
 
@@ -124,18 +116,6 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
         },
     });
 
-    const importSystemsRelease = useMutation({
-        mutationFn: async ({ name, file, release_notes }: FileReleaseInput) => {
-            try {
-                await importSystemsReleaseApi(project, file, name, release_notes);
-                // The project now has more systems, refresh everything
-                await queryClient.invalidateQueries();
-            } catch (error: any) {
-                throw new Error(errorMessage(error, "Failed to import systems release."));
-            }
-        },
-    });
-
     const handleProjectRelease = async (name: string) => {
         await createRelease.mutateAsync({ name, project, release_notes: releaseNotes });
     };
@@ -154,19 +134,6 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
         return true;
     };
 
-    const handleSystemsRelease = async (name: string) => {
-        if (!systemsFileToImport) {
-            setImportError("Please choose a JSON file.");
-            return false;
-        }
-        await importSystemsRelease.mutateAsync({
-            name,
-            file: systemsFileToImport,
-            release_notes: releaseNotes,
-        });
-        return true;
-    };
-
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         const formData = new FormData(e.currentTarget);
@@ -180,8 +147,6 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
                 await handleProjectRelease(name);
             } else if (mode === "file") {
                 if (!(await handleFileRelease(name))) return;
-            } else if (mode === "systems") {
-                if (!(await handleSystemsRelease(name))) return;
             }
             closeNewReleaseModal();
         } catch (error) {
@@ -250,7 +215,7 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
         return <p>Loading releases...</p>;
     }
 
-    const isSubmitting = createRelease.isPending || importRelease.isPending || importSystemsRelease.isPending;
+    const isSubmitting = createRelease.isPending || importRelease.isPending;
 
     return (
         <>
@@ -343,7 +308,6 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
                             <h3 className="text-sm">
                                 {mode === "project" && "Release the current project"}
                                 {mode === "file" && "Import a release from file"}
-                                {mode === "systems" && "Release current project and attach systems JSON"}
                             </h3>
                         </div>
                         <ModalClose
@@ -376,17 +340,6 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
                             }}
                         >
                             From file
-                        </Button>
-
-                        <Button
-                            type="button"
-                            variant={mode === "systems" ? "solid" : "outlined"}
-                            onClick={() => {
-                                setMode("systems");
-                                setImportError(null);
-                            }}
-                        >
-                            Add systems
                         </Button>
                     </div>
 
@@ -443,18 +396,6 @@ export const ShowReleases: React.FC<Props> = ({ project }) => {
                                     file={releaseFileToImport}
                                     onFileChange={handleReleaseFileChange}
                                     label="Upload release file"
-                                />
-                            </FormControl>
-                        )}
-
-                        {mode === "systems" && (
-                            <FormControl>
-                                <FormLabel>Systems JSON file</FormLabel>
-                                <FileUpload
-                                    accept="application/json,.json"
-                                    file={systemsFileToImport}
-                                    onFileChange={handleSystemsFileChange}
-                                    label="Upload systems file"
                                 />
                             </FormControl>
                         )}
