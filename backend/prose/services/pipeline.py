@@ -5,7 +5,7 @@ from prose.services.parsing import parse_llm_response
 
 def run_pipeline(
     pipeline: Pipeline,
-    model: str = "llama-3.3-70b-versatile",
+    model: str = "openai/gpt-oss-120b",
 ) -> Pipeline | None:
     response = llm_handler(
         "PROSE_GENERATE_METADATA",

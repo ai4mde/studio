@@ -1,32 +1,44 @@
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { queryKeys } from "../../querykeys";
+import { listClassifiers } from "../classifier";
 import {
-    listAttributes,
     createAttribute,
     updateAttribute,
     deleteAttribute,
-    listOperations,
     createOperation,
     updateOperation,
     deleteOperation,
 } from "../classMembers";
+import type { AttributeRead, OperationRead } from "../classMembers";
 
-export const useAttributes = (classifierId: string | null | undefined) => {
+
+// Attributes and operations come with the class itself (ClassClassifierRead),
+// so take them from the classifier list. All nodes share that one request.
+const useClassMembers = <T,>(
+    classifierId: string | null | undefined,
+    key: "attributes" | "operations",
+) => {
+    const select = useCallback(
+        (classifiers: any[]): T[] =>
+            classifiers.find((c) => c.id === classifierId)?.data?.[key] ?? [],
+        [classifierId, key],
+    );
+
     return useQuery({
-        queryKey: queryKeys.classifiers.attributes(classifierId ?? ""),
-        queryFn: () => listAttributes(classifierId!),
+        queryKey: queryKeys.classifiers.list({}),
+        queryFn: () => listClassifiers({}),
         enabled: Boolean(classifierId),
+        select,
     });
 };
 
-export const useOperations = (classifierId: string | null | undefined) => {
-    return useQuery({
-        queryKey: queryKeys.classifiers.operations(classifierId ?? ""),
-        queryFn: () => listOperations(classifierId!),
-        enabled: Boolean(classifierId),
-    });
-};
+export const useAttributes = (classifierId: string | null | undefined) =>
+    useClassMembers<AttributeRead>(classifierId, "attributes");
+
+export const useOperations = (classifierId: string | null | undefined) =>
+    useClassMembers<OperationRead>(classifierId, "operations");
 
 // Compare the edited list with what the server has and send
 // a delete, update or create for each item that differs
@@ -75,7 +87,7 @@ export const useSaveAttributes = (classifierId: string) => {
                     name: a.name ?? "",
                     type: a.type,
                     derived: !!a.derived,
-                    enum_id: a.type === "enum" ? a.enum ?? null : null,
+                    ...(typeof a.enum === "string" ? { enum_id: a.enum } : {}),
                     description: a.description ?? null,
                     body: a.body ?? null,
                 }),
@@ -87,9 +99,7 @@ export const useSaveAttributes = (classifierId: string) => {
             ),
 
         onSettled: () =>
-            queryClient.invalidateQueries({
-                queryKey: queryKeys.classifiers.attributes(classifierId),
-            }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.classifiers.all }),
     });
 };
 
@@ -115,8 +125,6 @@ export const useSaveOperations = (classifierId: string) => {
             ),
 
         onSettled: () =>
-            queryClient.invalidateQueries({
-                queryKey: queryKeys.classifiers.operations(classifierId),
-            }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.classifiers.all }),
     });
 };

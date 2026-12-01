@@ -23,9 +23,8 @@ const EditAttribute: React.FC<{
     const [openGenerateModal, setOpenGenerateModal] = useState(false);
     const [generationError, setGenerationError] = useState<string | null>(null);
     const LLMOptions = [
-        { value: 'mixtral-8x7b-32768', label: 'mixtral-8x7b-32768' },
-        { value: 'llama-3.3-70b-versatile', label: 'llama-3.3-70b-versatile' },
-        { value: 'gpt-4o', label: 'gpt-4o' },
+        { value: 'openai/gpt-oss-120b', label: 'gpt-oss-120b (Groq)' },
+        { value: 'gpt-4o', label: 'gpt-4o (OpenAI)' },
     ]
     const [generateButtonDisabled, setGenerateButtonDisabled] = useState(false);
     const [selectedLLMOption, setSelectedLLMOption] = useState(LLMOptions[0]);

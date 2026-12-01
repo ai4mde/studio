@@ -72,7 +72,7 @@ def set_pipeline_output(request, pipeline_id: str, data: PipelineResultsSchema):
 def run_model(
     request,
     pipeline_id: str,
-    model: str = "llama-3.3-70b-versatile",
+    model: str = "openai/gpt-oss-120b",
 ):
     pipeline = Pipeline.objects.get(id=pipeline_id)
 

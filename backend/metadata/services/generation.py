@@ -51,7 +51,7 @@ def generate_attribute(
     name: str,
     type: str,
     description: str,
-    model: str = "mixtral-8x7b-32768",
+    model: str = "openai/gpt-oss-120b",
 ) -> str | None:
     return _generate(
         classifier=classifier,
@@ -70,7 +70,7 @@ def generate_method(
     classifier: Classifier,
     name: str,
     description: str,
-    model: str = "mixtral-8x7b-32768",
+    model: str = "openai/gpt-oss-120b",
 ) -> str | None:
     return _generate(
         classifier=classifier,

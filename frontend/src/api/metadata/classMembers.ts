@@ -11,13 +11,6 @@ export type OperationUpdate = components["schemas"]["OperationUpdate"];
 // ============================================================
 // Attributes
 // ============================================================
-export async function listAttributes(classifierId: string): Promise<AttributeRead[]> {
-    const { data } = await apiClient.get<AttributeRead[]>(
-        `/v1/metadata/classifiers/${classifierId}/attributes/`
-    );
-    return data;
-}
-
 export async function createAttribute(
     classifierId: string,
     payload: AttributeCreate
@@ -47,13 +40,6 @@ export async function deleteAttribute(attributeId: string): Promise<void> {
 // ============================================================
 // Operations
 // ============================================================
-export async function listOperations(classifierId: string): Promise<OperationRead[]> {
-    const { data } = await apiClient.get<OperationRead[]>(
-        `/v1/metadata/classifiers/${classifierId}/operations/`
-    );
-    return data;
-}
-
 export async function createOperation(
     classifierId: string,
     payload: OperationCreate

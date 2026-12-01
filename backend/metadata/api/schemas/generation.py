@@ -5,10 +5,10 @@ class GenerateAttribute(Schema):
     name: str
     type: str
     description: str
-    model: str = "mixtral-8x7b-32768"
+    model: str = "openai/gpt-oss-120b"
 
 
 class GenerateMethod(Schema):
     name: str
     description: str
-    model: str = "mixtral-8x7b-32768"
+    model: str = "openai/gpt-oss-120b"

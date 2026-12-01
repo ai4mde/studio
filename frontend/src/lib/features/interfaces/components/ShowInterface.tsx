@@ -12,7 +12,6 @@ import {
 } from '@mui/joy';
 import { getInterface } from "../../../../api/metadata/interface";
 import type { InterfaceRead } from "../../../../api/metadata/interface";
-import { listAttributes } from "../../../../api/metadata/classMembers";
 import { listClassifiers } from "../../../../api/metadata/classifier";
 import { contentToEditor } from "../content";
 import { saveInterfaceContent } from "../save";
@@ -44,16 +43,15 @@ const ShowInterface: React.FC<Props> = ({ app_comp }) => {
     // Write an interface into the editor's localStorage. The tabs read
     // localStorage when they mount, so they're only shown (loadedId) after this.
     const loadEditor = async (interfaceData: InterfaceRead) => {
-        // The interface only stores ids, look up the names to show
-        const classIds = Array.from(
-            new Set(interfaceData.sections.map((s) => s.uml_class).filter(Boolean)),
-        ) as string[];
-        const attributeLists = await Promise.all(classIds.map((id) => listAttributes(id)));
-        const attributesById = Object.fromEntries(
-            attributeLists.flat().map((a) => [a.id, a]),
-        );
-
+        // The interface only stores ids, look up the names to show. A class's
+        // attributes come with the class itself in the classifier list.
         const classifiers = await listClassifiers({ system_id: interfaceData.system });
+        const attributesById = Object.fromEntries(
+            classifiers
+                .filter((c) => c.type === "class")
+                .flatMap((c) => ((c.data as { attributes?: any[] }).attributes ?? []))
+                .map((a) => [a.id, a]),
+        );
         const nameOf = (id: string | null | undefined) =>
             ((classifiers.find((c) => c.id === id)?.data ?? {}) as { name?: string }).name ?? "";
         const actionNames = Object.fromEntries(

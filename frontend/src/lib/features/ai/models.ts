@@ -1,10 +1,10 @@
 export const externalModels = [
     {
-        title: "llama",
-        version: "3.3-70b-versatile",
-        author: "Meta",
+        title: "gpt-oss",
+        version: "120b",
+        author: "OpenAI",
         type: "metadata",
-        url: "llama-3.3-70b-versatile",
+        url: "openai/gpt-oss-120b",
         disabled: false,
     }
 ]
