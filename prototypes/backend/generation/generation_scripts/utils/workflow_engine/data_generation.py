@@ -4,8 +4,12 @@ import json
 from typing import Any, NamedTuple
 
 from utils.file_generation import write_to_file
-from utils.sanitization import page_name_sanitization, app_name_sanitization
-
+from utils.sanitization import (
+    page_name_sanitization,
+    app_name_sanitization,
+    attribute_name_sanitization,
+    model_name_sanitization
+)
 
 class Condition(NamedTuple):
     isElse: bool
@@ -61,47 +65,54 @@ class ActivityDiagramParser:
         self.action_node_id = 1
         self.join_node_id = 1
         self.rules_id = 1
-        
-    
-    @cached_property
-    def actors(self) -> dict[str, str]:
-        """Returns id of the actors associated with their name"""
-        return {
-            actor_node['id']: app_name_sanitization(actor_node['cls']['name'])
-            for usecase_diagram in filter(lambda diagram: diagram['type'] == 'usecase', self.metadata['diagrams'])
-            for actor_node in filter(lambda node: node['cls']['type'] == 'actor', usecase_diagram['nodes'])
-        }
-    
+
     @cached_property
     def interface_map(self) -> dict[str, str]:
-        """Map from the action node UUID to a possible interface url"""
+        """Map from the action classifier UUID to a possible interface url"""
         interface_map = {}
 
         for interface in self.metadata['interfaces']:
-            interface_name = interface['value']['name']
+            app_name = app_name_sanitization(interface["name"])
 
-            for page in interface['value']['data']['pages']:
-                if page['type']['value'] == 'normal':
+            for page in interface['pages']:
+                if page['type'] == 'normal':
                     continue
 
-                if page.get('action') is None:
+                action_id = page.get("action")
+                if action_id is None:
                     raise ValueError(
-                        f"Page '{page['name']}' in interface '{interface_name}' "
-                        f"is missing an action."
+                        f"Page '{page['name']}' in interface "
+                        f"'{interface['name']}' is missing an action."
                     )
                 
-                interface_map[page['action']['value']] = (
-                    f"/{app_name_sanitization(interface_name)}"
-                    f"/render_{app_name_sanitization(interface_name)}_"
-                    f"{page_name_sanitization(page['name'])}"
+                interface_map[action_id] = (
+                    f"/{app_name}/render_{app_name}_"
+                    f"{page_name_sanitization(page["name"])}"
                 )
 
         return interface_map
+        
+    def get_actor_for_action(self, node: dict[str, Any]) -> str | None:
+        classifier = node["classifier"]
+    
+        if classifier["type"] != "action":
+            return None
+    
+        swimlane = classifier["data"].get("swimlane")
+        if not swimlane:
+            return None
+
+        actor = swimlane.get("actor")
+        if not actor:
+            return None
+
+        return app_name_sanitization(actor["name"])
 
     def _get_incoming_edges_count(self, edges: list[dict[str, Any]], target_id: str) -> int:
         """Get the number of incoming edges for a node"""
         return sum(
-            1 for _ in filter(lambda edge: edge['target_ptr'] == target_id, edges)
+            1 for edge in edges
+            if edge["target"] == target_id
         )
 
     def find_node(self, nodes: list[dict[str, Any]], node_id: str) -> dict[str, Any]:
@@ -112,21 +123,80 @@ class ActivityDiagramParser:
         return filtered_nodes[0]
 
     def find_edges(self, edges: list[dict[str, Any]], source_id: str) -> list[Edge]:
-        """Find all edges that have a given source Node"""
-        return [
-            Edge(
-                target_node=edge['target_ptr'],
-                condition=Condition(
-                    isElse=edge['rel']['condition']['isElse'],
-                    operator=edge['rel']['condition']['operator'],
-                    threshold=edge['rel']['condition']['threshold'],
-                    aggregator=edge['rel']['condition']['aggregator'],
-                    target_attribute=edge['rel']['condition']['target_attribute'],
-                    target_class_name=edge['rel']['condition']['target_class_name'],
-                    target_attribute_type=edge['rel']['condition']['target_attribute_type'],
-                ) if edge['rel']['condition'] else None,
-            ) for edge in filter(lambda edge: edge['source_ptr'] == source_id, edges)
-        ]
+        """Find outgoing edges and convert their control-flow conditions."""
+        result = []
+
+        for edge in edges:
+            if edge["source"] != source_id:
+                continue
+
+            condition = None
+            relation = edge["relation"]
+
+            if relation["type"] == "controlflow":
+                data = relation["data"]
+
+                if data["is_else"]:
+                    condition = Condition(True, None, None, None, None, None, None)
+
+                elif data.get("operator"):
+                    attribute = data.get("attribute")
+
+                    if attribute is None:
+                        raise ValueError(
+                            f"Condition on edge {edge['id']} requires an attribute"
+                        )
+
+                    # Find the class containing this attribute.
+                    uml_class = next(
+                        (
+                            classifier
+                            for diagram in self.metadata["diagrams"]
+                            for node in diagram["nodes"]
+                            if (classifier := node["classifier"])["type"] == "class"
+                            and any(
+                                item["id"] == attribute["id"]
+                                for item in classifier["data"]["attributes"]
+                            )
+                        ),
+                        None,
+                    )
+
+                    if uml_class is None:
+                        raise ValueError(
+                            f"Class for attribute {attribute['id']} not found"
+                        )
+
+                    attribute_type = {
+                        "string": "str",
+                        "int": "int",
+                        "bool": "bool",
+                    }.get(attribute["type"])
+
+                    if attribute_type is None:
+                        raise ValueError(
+                            f"Unsupported condition attribute type: {attribute['type']}"
+                        )
+
+                    condition = Condition(
+                        isElse=False,
+                        operator=data["operator"],
+                        threshold=data["comparison_value"],
+                        aggregator=data.get("aggregator") or None,
+                        target_attribute=attribute_name_sanitization(attribute["name"]),
+                        target_class_name=model_name_sanitization(uml_class["data"]["name"]),
+                        target_attribute_type=attribute_type,
+                    )
+
+            result.append(
+                Edge(
+                    target_node=edge["target"],
+                    condition=condition,
+                )
+            )
+
+        return result
+        
 
     def create_nodes(self, diagram: dict[str, Any], node_id: str) -> dict[str, Node] | None:
         """Create all nodes in the diagram recursively"""
@@ -138,17 +208,20 @@ class ActivityDiagramParser:
         current_node = self.find_node(diagram['nodes'], node_id)
         outgoing_edges = self.find_edges(diagram['edges'], node_id)
         incoming_edges_count = self._get_incoming_edges_count(diagram['edges'], node_id)
+        
+        classifier = current_node["classifier"]
+        data = classifier["data"]
 
         node = Node(
             id=current_node['id'],
-            name=current_node['cls'].get('name'),
-            type=current_node['cls']['type'],
-            actor_node=self.actors.get(current_node['cls'].get('actorNode')),
+            name=data.get("name"),
+            type=classifier["type"],
+            actor_node=self.get_actor_for_action(current_node),
             next_nodes=[edge.target_node for edge in outgoing_edges],
             conditions=[edge.condition for edge in outgoing_edges],
             incoming_edges_count=incoming_edges_count,
-            url=self.interface_map.get(current_node['id']),
-            custom_code=current_node['cls'].get('customCode'),
+            url=self.interface_map.get(classifier["id"]),
+            custom_code=data.get("custom_code"),
         )
         self.nodes[node_id] = node
 
@@ -161,15 +234,29 @@ class ActivityDiagramParser:
         """Parse an activity diagram starting from the initial node"""
         self.nodes = {}
 
-        start_node = list(filter(lambda node: node['cls']['type'] == 'initial', diagram['nodes']))
-        if len(start_node) != 1:
+        start_nodes = [
+            node
+            for node in diagram["nodes"]
+            if node["classifier"]["type"] == "initial"
+        ]
+
+        if len(start_nodes) != 1:
             raise ValueError("Activity diagrams must have exactly one start node")
-        start_node = start_node[0]
-        cron_job = CronJob(
-            process_id=0, # Corrected later in get_workflow_engine_data
-            schedule=start_node['cls'].get('schedule', '')
-        ) if start_node['cls'].get('scheduled', False) and start_node['cls'].get('schedule', '') else None
+
+        start_node = start_nodes[0]
+        data = start_node["classifier"]["data"]
+    
+        cron_job = (
+            CronJob(
+                process_id=0, # Corrected later in get_workflow_engine_data
+                schedule=data["schedule"],
+            )
+            if data.get("scheduled") and data.get("schedule")
+            else None
+        )
+        
         self.create_nodes(diagram, start_node['id'])
+
         return cron_job, dict(self.nodes)
 
     def parse_metadata(self) -> list[Diagram]:
