@@ -1,6 +1,6 @@
 import { partialUpdateNode } from "$diagram/mutations/diagram";
 import { useDiagramStore } from "$diagram/stores";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Save } from "lucide-react";
 import { Node } from "reactflow";
 import style from "./editdimensions.module.css";
@@ -8,6 +8,7 @@ import style from "./editdimensions.module.css";
 type Props = {
     node: Node;
     dimension: "width" | "height";
+    fallback?: number;
 }
 
 const Button: React.FC<any> = ({ dirty }) => {
@@ -18,8 +19,14 @@ const Button: React.FC<any> = ({ dirty }) => {
     );
 };
 
-export const EditDimensions: React.FC<Props> = ({ node, dimension }) => {
-    const [value, setValue] = useState(node.data[dimension]);
+export const EditDimensions: React.FC<Props> = ({ node, dimension, fallback }) => {
+    const current = node.data[dimension] ?? fallback ?? "";
+    const [value, setValue] = useState(current);
+
+    useEffect(() => {
+        setValue(current);
+    }, [current]);
+
     const { diagram } = useDiagramStore();
 
     const handleSubmit: React.FormEventHandler<HTMLFormElement> = (e) => {
@@ -39,7 +46,7 @@ export const EditDimensions: React.FC<Props> = ({ node, dimension }) => {
             <form
                 className={[
                     style.editdimensions,
-                    value != node.data[dimension] && style.dirty,
+                    value != current && style.dirty,
                 ]
                     .filter(Boolean)
                     .join(" ")}
@@ -50,7 +57,7 @@ export const EditDimensions: React.FC<Props> = ({ node, dimension }) => {
                     value={value}
                     onChange={(e) => setValue(e.target.value)}
                 ></input>
-                <Button dirty={value != node.data[dimension]} />
+                <Button dirty={value != current} />
             </form>
         </div>
     );

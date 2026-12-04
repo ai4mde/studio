@@ -174,8 +174,8 @@ export const EditNodeModal: React.FC = () => {
                                     {node.type === "event" && <EditEvent node={node} />}
                                     {node.type == "system_boundary" && (
                                         <>
-                                            <EditDimensions dimension='height' node={node} />
-                                            <EditDimensions dimension='width' node={node} />
+                                            <EditDimensions dimension='height' node={node} fallback={500}/>
+                                            <EditDimensions dimension='width' node={node} fallback={500} />
                                         </>
                                     )}
                                     {(node.type === "system" || node.type === "container" || node.type === "component") && (

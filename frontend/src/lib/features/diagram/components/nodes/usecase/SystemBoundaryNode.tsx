@@ -4,8 +4,8 @@ import NodeWrapper from "../shared/NodeWrapper";
 
 export const SystemBoundaryNode: React.FC<NodeProps> = (node) => {
     const boundaryStyle: CSSProperties = {
-        width: `${node.data?.width}px`,
-        height: `${node.data?.height}px`,
+        width: `${node.data?.width ?? 500}px`,
+        height: `${node.data?.height ?? 500}px`,
         border: "2px solid #000",
         backgroundColor: "#f9f9f9",
         position: "relative",

@@ -133,42 +133,42 @@ const NodeContextMenu: React.FC = () => {
     }
 
     const updateParenting = (
-      nodeId: string,
-      opts: {
-        remove: boolean;
-        parentId: string | null;
-        clsPatch: Record<string, any>;
-        nodePatch?: Record<string, any>;
-      }
-    ) => {
-      const currentNode = nodes.find((n) => n.id === nodeId)
-      if (!currentNode) return;
-
-      let newPosition = currentNode.position;
-
-      if (opts.parentId) {
-        const parentNode = nodes.find((n) => n.id === opts.parentId);
-        if (parentNode) {
-          newPosition = opts.remove
-            ? {
-                x: currentNode.position.x + parentNode.position.x,
-                y: currentNode.position.y + parentNode.position.y,
-              }
-            : {
-                x: currentNode.position.x - parentNode.position.x,
-                y: currentNode.position.y - parentNode.position.y,
-              };
+        nodeId: string,
+        opts: {
+            remove: boolean;
+            parentId: string | null;
+            clsPatch: Record<string, any>;
+            nodePatch?: Record<string, any>;
         }
-      }
+    ) => {
+        const currentNode = nodes.find((n) => n.id === nodeId)
+        if (!currentNode) return;
 
-      partialUpdateNode(diagram, nodeId, {
-        ...opts.nodePatch,
-        cls: opts.clsPatch,
-        data: {
-          position: newPosition,
-        },
-      });
-      close();
+        let newPosition = currentNode.position;
+
+        if (opts.parentId) {
+            const parentNode = nodes.find((n) => n.id === opts.parentId);
+            if (parentNode) {
+                newPosition = opts.remove
+                    ? {
+                        x: currentNode.position.x + parentNode.position.x,
+                        y: currentNode.position.y + parentNode.position.y,
+                    }
+                    : {
+                        x: currentNode.position.x - parentNode.position.x,
+                        y: currentNode.position.y - parentNode.position.y,
+                    };
+            }
+        }
+
+        partialUpdateNode(diagram, nodeId, {
+            ...opts.nodePatch,
+            cls: opts.clsPatch,
+            data: {
+                position: newPosition,
+            },
+        });
+        close();
     }
 
     // An action belongs to a swimlane through its "swimlane" field (the lane's classifier id)
@@ -177,22 +177,24 @@ const NodeContextMenu: React.FC = () => {
         const remove = currentNode?.data.swimlane === laneClassifierId;
 
         updateParenting(nodeId, {
-        remove,
-        parentId: swimlaneGroup?.id ?? null,
-        clsPatch: { swimlane_id: remove ? null : laneClassifierId },
+            remove,
+            parentId: swimlaneGroup?.id ?? null,
+            clsPatch: { swimlane_id: remove ? null : laneClassifierId },
         });
     };
 
     const addToParentNode = (nodeId: string, remove: boolean, parentNodeId: string) => {
-      updateParenting(nodeId, {
-        remove,
-        parentId: parentNodeId,
-        clsPatch: {},
-        // The parent is now a field of the node itself
-        nodePatch: { parent_id: remove ? null : parentNodeId },
-      });
+        const parentNode = nodes.find((n) => n.id === parentNodeId);
+        updateParenting(nodeId, {
+            remove,
+            parentId: parentNodeId,
+            // Metadata: the actor or use case belongs to the boundary's classifier
+            clsPatch: { boundary_id: remove ? null : parentNode?.data.classifierId ?? null },
+            // Visual: the node is drawn inside the boundary's node
+            nodePatch: { parent_id: remove ? null : parentNodeId },
+        });
     };
-  
+
     return (
         <>
             <ContextMenu x={x} y={y}>
@@ -251,17 +253,17 @@ const NodeContextMenu: React.FC = () => {
                             onMouseLeave={handleMouseLeave}
                             style={{ position: 'relative' }}
                         >
-                         <button>
-                             <span>Add to swimlane</span>
-                             <MinusCircle size={14} />
-                         </button>
-                         {showSwimlanes && swimlaneButtonRef.current && (
-                             <ContextMenu
-                                 x={swimlaneButtonRef.current.getBoundingClientRect().right}
-                                 y={swimlaneButtonRef.current.getBoundingClientRect().top}
-                             >
-                                 <>
-                                       {swimlaneGroup?.data.swimlanes.map((swimlane, index) => (
+                            <button>
+                                <span>Add to swimlane</span>
+                                <MinusCircle size={14} />
+                            </button>
+                            {showSwimlanes && swimlaneButtonRef.current && (
+                                <ContextMenu
+                                    x={swimlaneButtonRef.current.getBoundingClientRect().right}
+                                    y={swimlaneButtonRef.current.getBoundingClientRect().top}
+                                >
+                                    <>
+                                        {swimlaneGroup?.data.swimlanes.map((swimlane, index) => (
                                             <li key={swimlane.nodeId ?? index}>
                                                 <button
                                                     onClick={() => addToSwimlane(node.id, swimlane.classifierId)}
@@ -273,25 +275,25 @@ const NodeContextMenu: React.FC = () => {
                                                 </button>
                                             </li>
                                         ))}
-                                 </>
-                             </ContextMenu>
-                         )}
-                     </li>
+                                    </>
+                                </ContextMenu>
+                            )}
+                        </li>
                     )}
                     {['usecase', 'actor'].includes(node.data.type) && systemBoundary && (
-                      <li>
-                        <button onClick={() => addToParentNode(
-                              node.id,
-                              node.parentNode ? true: false,
-                              systemBoundary ? systemBoundary.id : ''
+                        <li>
+                            <button onClick={() => addToParentNode(
+                                node.id,
+                                node.parentNode ? true : false,
+                                systemBoundary ? systemBoundary.id : ''
                             )}
-                          >
-                            <span>
-                              {node.parentNode ? 'Remove from System' : 'Add to System'}
-                            </span>
-                            {node.parentNode ? <MinusCircle size={14} /> : <PlusCircle size={14} />}
-                        </button>
-                      </li>
+                            >
+                                <span>
+                                    {node.parentNode ? 'Remove from System' : 'Add to System'}
+                                </span>
+                                {node.parentNode ? <MinusCircle size={14} /> : <PlusCircle size={14} />}
+                            </button>
+                        </li>
                     )}
                     <hr className="my-1" />
                     <li>

@@ -139,6 +139,10 @@ def update_node(
                 )
             )
 
+    # "parent" is a foreign key: set it by id, not as a Node object
+    if "parent" in data:
+        data["parent_id"] = data.pop("parent")
+
     for field, value in data.items():
         setattr(node, field, value)
 

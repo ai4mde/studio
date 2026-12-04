@@ -6,7 +6,7 @@ from ..classifier import ClassifierDataModel
 class SystemBoundary(ClassifierDataModel):
     name = models.CharField(max_length=255)
     system = models.ForeignKey(
-        "System",
+        "SystemClassifier",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
