@@ -7,8 +7,8 @@ export const ForkNode: React.FC<NodeProps> = (node) => (
         <div
             className="bg-black"
             style={{
-                width: node.data.width,
-                height: node.data.height,
+                width: node.data.width ?? 56,
+                height: node.data.height ?? 8,
             }}
         ></div>
     </NodeWrapper>
