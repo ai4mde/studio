@@ -65,3 +65,36 @@ export async function updateOperation(
 export async function deleteOperation(operationId: string): Promise<void> {
     await apiClient.delete(`/v1/metadata/classifiers/operations/${operationId}/`);
 }
+
+// ============================================================
+// Enum literals
+// ============================================================
+export type EnumLiteralRead = components["schemas"]["EnumLiteralRead"];
+export type EnumLiteralCreate = components["schemas"]["EnumLiteralCreate"];
+export type EnumLiteralUpdate = components["schemas"]["EnumLiteralUpdate"];
+
+export async function createLiteral(
+    classifierId: string,
+    payload: EnumLiteralCreate
+): Promise<EnumLiteralRead> {
+    const { data } = await apiClient.post<EnumLiteralRead>(
+        `/v1/metadata/classifiers/${classifierId}/literals/`,
+        payload
+    );
+    return data;
+}
+
+export async function updateLiteral(
+    literalId: string,
+    payload: EnumLiteralUpdate
+): Promise<EnumLiteralRead> {
+    const { data } = await apiClient.patch<EnumLiteralRead>(
+        `/v1/metadata/classifiers/literals/${literalId}/`,
+        payload
+    );
+    return data;
+}
+
+export async function deleteLiteral(literalId: string): Promise<void> {
+    await apiClient.delete(`/v1/metadata/classifiers/literals/${literalId}/`);
+}

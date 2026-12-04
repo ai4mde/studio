@@ -10,15 +10,18 @@ import {
     createOperation,
     updateOperation,
     deleteOperation,
+    createLiteral,
+    updateLiteral,
+    deleteLiteral,
 } from "../classMembers";
-import type { AttributeRead, OperationRead } from "../classMembers";
+import type { AttributeRead, OperationRead, EnumLiteralRead } from "../classMembers";
 
 
 // Attributes and operations come with the class itself (ClassClassifierRead),
 // so take them from the classifier list. All nodes share that one request.
 const useClassMembers = <T,>(
     classifierId: string | null | undefined,
-    key: "attributes" | "operations",
+    key: "attributes" | "operations" | "literals",
 ) => {
     const select = useCallback(
         (classifiers: any[]): T[] =>
@@ -126,5 +129,44 @@ export const useSaveOperations = (classifierId: string) => {
 
         onSettled: () =>
             queryClient.invalidateQueries({ queryKey: queryKeys.classifiers.all }),
+    });
+};
+
+export const useLiterals = (classifierId: string | null | undefined) =>
+    useClassMembers<EnumLiteralRead>(classifierId, "literals");
+
+// The editor works with a list of strings. Match it to the saved literals by
+// position: update the ones that changed, delete the extra ones and create
+// the new ones, each with its position as order.
+export const useSaveLiterals = (classifierId: string, diagramId: string) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async ({
+            original,
+            edited,
+        }: {
+            original: EnumLiteralRead[];
+            edited: string[];
+        }) => {
+            const saved = [...original].sort((a, b) => a.order - b.order);
+
+            for (const [order, value] of edited.entries()) {
+                const existing = saved[order];
+                if (!existing) {
+                    await createLiteral(classifierId, { value, order });
+                } else if (existing.value !== value || existing.order !== order) {
+                    await updateLiteral(existing.id!, { value, order });
+                }
+            }
+
+            for (const extra of saved.slice(edited.length)) {
+                await deleteLiteral(extra.id!);
+            }
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: queryKeys.classifiers.all });
+            queryClient.invalidateQueries({ queryKey: queryKeys.diagrams.detail(diagramId) });
+        },
     });
 };

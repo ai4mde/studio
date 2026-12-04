@@ -1,4 +1,4 @@
-import { partialUpdateNode } from "$diagram/mutations/diagram";
+import { useLiterals, useSaveLiterals } from "../../../../../../../../api/metadata/hooks/classMembers";
 import { useDiagramStore } from "$diagram/stores";
 import { Button } from "@mui/joy";
 import { isEqualWith } from "lodash";
@@ -14,6 +14,8 @@ type Props = {
 const EditLiterals: React.FC<Props> = ({ node }) => {
     const [literals, setLiterals] = useState(node?.data?.literals ?? []);
     const { diagram } = useDiagramStore();
+    const { data: savedLiterals = [] } = useLiterals(node?.data?.classifierId);
+    const saveLiterals = useSaveLiterals(node?.data?.classifierId, diagram);
     const dirty = useMemo(
         () => !isEqualWith(literals, node?.data?.literals),
         [literals, node?.data?.literals],
@@ -60,15 +62,14 @@ const EditLiterals: React.FC<Props> = ({ node }) => {
                     Add Literal
                 </Button>
                 <Button
-                    disabled={!dirty}
+                    disabled={!dirty || saveLiterals.isPending}
                     color="primary"
                     className="w-full"
                     size="sm"
                     onClick={() =>
-                        partialUpdateNode(diagram, node.id, {
-                            cls: {
-                                literals: literals,
-                            },
+                        saveLiterals.mutate({
+                            original: savedLiterals,
+                            edited: literals.map((l: string) => l.trim()).filter(Boolean),
                         })
                     }
                 >

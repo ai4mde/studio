@@ -22,11 +22,33 @@ const renameKeys = (
         ]),
     );
 
-export const classifierDataToApi = (data: Record<string, any>) =>
-    renameKeys(data, FRONTEND_TO_API);
+// Enum literals are plain strings in the editor, the backend wants
+// { value, order } objects and sends them back that way
+const literalsToApi = (literals: any[]) =>
+    literals.map((literal, order) =>
+        typeof literal === "string" ? { value: literal, order } : literal,
+    );
 
-export const classifierDataFromApi = (data: Record<string, any>) =>
-    renameKeys(data, API_TO_FRONTEND);
+const literalsFromApi = (literals: any[]) =>
+    [...literals]
+        .sort((a, b) => (a?.order ?? 0) - (b?.order ?? 0))
+        .map((literal) => (typeof literal === "string" ? literal : literal?.value ?? ""));
+
+export const classifierDataToApi = (data: Record<string, any>) => {
+    const renamed = renameKeys(data, FRONTEND_TO_API);
+    if (Array.isArray(renamed.literals)) {
+        renamed.literals = literalsToApi(renamed.literals);
+    }
+    return renamed;
+};
+
+export const classifierDataFromApi = (data: Record<string, any>) => {
+    const renamed = renameKeys(data, API_TO_FRONTEND);
+    if (Array.isArray(renamed.literals)) {
+        renamed.literals = literalsFromApi(renamed.literals);
+    }
+    return renamed;
+};
 
 // Classifier types that are spelled differently on the frontend
 const TYPE_FRONTEND_TO_API: Record<string, string> = {
