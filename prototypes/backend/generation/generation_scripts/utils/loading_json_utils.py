@@ -18,7 +18,7 @@ def get_apps(metadata: str) -> str:
     try:
         if metadata:
             for interface in json.loads(metadata)["interfaces"]:
-                apps.append(app_name_sanitization(interface["value"]["name"]))
+                apps.append(app_name_sanitization(interface["name"]))
     except:
         raise Exception("Failed to retrieve names of interfaces")
     return " ".join(apps)
@@ -32,51 +32,59 @@ def authentication_is_present(metadata: str) -> bool:
     
     metadata_json = json.loads(metadata)
     if "useAuthentication" in metadata_json:
-        return metadata_json["useAuthentication"]
+        return metadata_json["use_authentication"]
     
     return False
 
-def get_enum_literals(metadata: str, class_id: str) -> List[str]:
-    out = []
-    for diagram in json.loads(metadata)["diagrams"]:
-        if diagram["type"] != "classes":
-            continue
-        for node in diagram["nodes"]:
-            if node["cls_ptr"] == class_id and node["cls"]["type"] == "enum":
-                for literal in node["cls"]["literals"]:
-                    out.append(str(literal))
-                return out
-    return []
+
+def get_enum_literals(enum: dict | None) -> list[str]:
+    if not enum:
+        return []
+
+    literals = sorted(
+        enum["literals"],
+        key=lambda literal: literal["order"]
+    )
+
+    return [literal["value"] for literal in literals]
 
 
 def find_model_by_class_ptr(metadata: str, class_id: str) -> str | None:
     for diagram in json.loads(metadata)["diagrams"]:
-        if diagram["type"] != "classes":
+        if diagram["type"] != "class":
             continue
         for node in diagram["nodes"]:
-            if node["cls_ptr"] == class_id:
-                return model_name_sanitization(node["cls"]["name"])
+            classifier = node["classifier"]
+            if classifier["id"] == class_id:
+                return model_name_sanitization(classifier["data"]["name"])
     return None
 
 
 def find_model_by_id(metadata: str, class_id: str) -> str | None:
     for diagram in json.loads(metadata)["diagrams"]:
-        if diagram["type"] != "classes":
+        if diagram["type"] != "class":
             continue
+
         for node in diagram["nodes"]:
-            if node["id"] == class_id and node["cls"]["type"] == "class":
-                return model_name_sanitization(node["cls"]["name"])
+            classifier = node["classifier"]
+
+            if node["id"] == class_id and classifier["type"] == "class":
+                return model_name_sanitization(classifier["data"]["name"])
+
     return None
 
 
-def find_model_id_by_class_ptr(metadata: str, class_ptr: str) -> str:
+def find_model_id_by_class_ptr(metadata: str, class_ptr: str) -> str | None:
     for diagram in json.loads(metadata)["diagrams"]:
-        if diagram["type"] != "classes":
+        if diagram["type"] != "class":
             continue
+
         for node in diagram["nodes"]:
-            if node["cls_ptr"] == class_ptr:
+            if node["classifier"]["id"] == class_ptr:
                 return node["id"]
+
     return None
+
 
 SOURCE_ACCEPTABLE_CARDINALITIES = [
     Cardinality.ZERO_MANY_TO_ONE,
@@ -90,49 +98,60 @@ TARGET_ACCEPTABLE_CARDINALITIES = [
 ]
 
 
+def multiplicity_to_string(lower: int, upper: int | None) -> str:
+    values = {
+        (1, 1): "1",
+        (0, 1): "0..1",
+        (0, None): "0..*",
+        (1, None): "1..*"
+    }
+    
+    if (lower, upper) not in values:
+        raise Exception(f"Invalid multiplicity: {lower}..{upper}")
+
+    return values[(lower, upper)]
+
 def find_parent_models_by_id(metadata: str, primary_class_class_ptr: str) -> List[str]:
     out = []
     primary_class_id = find_model_id_by_class_ptr(metadata, primary_class_class_ptr)
 
     for diagram in json.loads(metadata)["diagrams"]:
-        if diagram["type"] != "classes":
+        if diagram["type"] != "class":
             continue
-        if "edges" not in diagram:
-            return []
+
         for edge in diagram["edges"]:
-            if edge["rel"]["type"] != "association":
+            relation = edge["relation"]
+
+            if relation["type"] != "association":
                 continue
-            if edge["source_ptr"] == primary_class_id:
-                cardinality = define_cardinality(edge["rel"]["multiplicity"]["source"], edge["rel"]["multiplicity"]["target"], node_is_source=True)
-                model_name = find_model_by_id(metadata, edge["target_ptr"])
+                
+            multiplicity = relation["data"]["multiplicity"]
+            source = multiplicity_to_string(
+                multiplicity["source_lower"],
+                multiplicity["source_upper"]
+            )
+            target = multiplicity_to_string(
+                multiplicity["target_lower"],
+                multiplicity["target_upper"],
+            )
+        
+            if edge["source"] == primary_class_id:
+                cardinality = define_cardinality(
+                    source, target, node_is_source=True
+                )
+                model_name = find_model_by_id(metadata, edge["target"])
                 if model_name and cardinality in SOURCE_ACCEPTABLE_CARDINALITIES:
                     out.append(model_name_sanitization(model_name))
-            if edge["target_ptr"] == primary_class_id:
-                cardinality = define_cardinality(edge["rel"]["multiplicity"]["source"], edge["rel"]["multiplicity"]["target"], node_is_source=False)
-                model_name = find_model_by_id(metadata, edge["source_ptr"])
+            if edge["target"] == primary_class_id:
+                cardinality = define_cardinality(
+                    source, target, node_is_source=False
+                )
+                model_name = find_model_by_id(metadata, edge["source"])
                 if model_name and cardinality in TARGET_ACCEPTABLE_CARDINALITIES:
                     out.append(model_name_sanitization(model_name))
     return out
 
-
-# TODO: redundant
-def filter_section_components_by_application(section_components: List[SectionComponent], application: str) -> List[SectionComponent]:
-    out = []
-    for section_component in section_components:
-        if section_component.application == application:
-            out.append(section_component)
-    return out
-
-
-# TODO: redundant
-def filter_pages_by_application(pages: List[Page], application: str) -> List[Page]:
-    out = []
-    for page in pages:
-        if page.application == application:
-            out.append(page)
-    return out
-
-
+## TODO REWRITE: Continue rewriting from here
 def retrieve_section_attributes(metadata: str, section: str) -> List[SectionAttribute]:
     if not section:
         return []
@@ -151,6 +170,7 @@ def retrieve_section_attributes(metadata: str, section: str) -> List[SectionAttr
             attribute_type  = AttributeType.BOOLEAN
         elif attribute["type"] == "enum":
             attribute_type  = AttributeType.ENUM
+            # TODO REWRITE: changed the input of this function, change usage here as well
             enum_literals = get_enum_literals(metadata, attribute["enum"])
 
         att = SectionAttribute(

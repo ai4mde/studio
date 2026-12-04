@@ -74,6 +74,7 @@ def retrieve_model_attributes(metadata: str, node: str) -> List[Attribute]:
             elif not attribute["enum"]:
                 enum_literals = []
             else:
+                # TODO REWRITE: changed the input of this function, change usage here as well
                 enum_literals = get_enum_literals(metadata, attribute["enum"])
         
         att = Attribute(
