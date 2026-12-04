@@ -63,7 +63,9 @@ export const useDiagramStore = create<DiagramState>((set) => ({
 
             parentNode: e.parent ?? null,
             connectable: true,
-            zIndex: classifierTypeFromApi(e.classifier.type) === "system_boundary" ? -1 : e.parent ? 0 : 1,
+            zIndex: ["system_boundary", "swimlane"].includes(classifierTypeFromApi(e.classifier.type))
+                ? -1
+                : e.parent ? 0 : 1,
         }));
 
         const isLane = (n) => n.type === "swimlane" && !!n.data.parent;
@@ -91,7 +93,11 @@ export const useDiagramStore = create<DiagramState>((set) => ({
                     : n,
             );
 
-        set(() => ({ nodes }));
+        set(() => ({
+            nodes: [...nodes].sort(
+                (a, b) => Number(!!a.parentNode) - Number(!!b.parentNode),
+            ),
+        }));
     },
     edgesFromAPI: (eds) =>
         set(() => ({

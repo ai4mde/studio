@@ -4,10 +4,10 @@ import { useDiagramStore } from "$diagram/stores";
 import NodeWrapper from "../shared/NodeWrapper";
 
 export const SwimlaneGroupNode: React.FC<NodeProps> = (node) => {
-    // The backend only stores the actor's classifier id, look up its name
     const uniqueActors = useDiagramStore((s) => s.uniqueActors);
 
     const actorName = (swimlane: any) =>
+        (typeof swimlane.actor === "object" ? swimlane.actor?.name : undefined) ??
         uniqueActors.find((actor) => actor.cls === swimlane.actor)?.name ??
         swimlane.actorNodeName ??
         "Unknown actor";

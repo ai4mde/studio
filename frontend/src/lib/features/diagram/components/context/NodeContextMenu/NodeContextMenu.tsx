@@ -171,15 +171,19 @@ const NodeContextMenu: React.FC = () => {
         close();
     }
 
-    // An action belongs to a swimlane through its "swimlane" field (the lane's classifier id)
+    // An action's swimlane comes back nested ({ id, actor, ... }), or as a plain id
+    const laneIdOf = (swimlane: any) =>
+        typeof swimlane === "object" ? swimlane?.id ?? null : swimlane ?? null;
+
     const addToSwimlane = (nodeId: string, laneClassifierId: string) => {
         const currentNode = nodes.find((n) => n.id === nodeId);
-        const remove = currentNode?.data.swimlane === laneClassifierId;
+        const remove = laneIdOf(currentNode?.data.swimlane) === laneClassifierId;
 
         updateParenting(nodeId, {
             remove,
             parentId: swimlaneGroup?.id ?? null,
             clsPatch: { swimlane_id: remove ? null : laneClassifierId },
+            nodePatch: { parent_id: remove ? null : swimlaneGroup?.id ?? null },
         });
     };
 
@@ -267,10 +271,12 @@ const NodeContextMenu: React.FC = () => {
                                             <li key={swimlane.nodeId ?? index}>
                                                 <button
                                                     onClick={() => addToSwimlane(node.id, swimlane.classifierId)}
-                                                    className={node?.data.swimlane === swimlane.classifierId ? 'bg-blue-600 text-gray-50' : ''}
+                                                    className={laneIdOf(node?.data.swimlane) === swimlane.classifierId ? 'bg-blue-600 text-gray-50' : ''}
                                                 >
                                                     <span>
-                                                        {uniqueActors.find((a) => a.cls === swimlane.actor)?.name ?? "Unknown actor"}
+                                                        {(typeof swimlane.actor === "object" ? swimlane.actor?.name : undefined) ??
+                                                            uniqueActors.find((a) => a.cls === swimlane.actor)?.name ??
+                                                            "Unknown actor"}
                                                     </span>
                                                 </button>
                                             </li>
