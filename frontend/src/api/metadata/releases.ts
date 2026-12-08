@@ -49,26 +49,6 @@ export async function importRelease(
     return data;
 }
 
-// Add the systems from a systems export to a project, then create a release
-export async function importSystemsRelease(
-    projectId: string,
-    file: File,
-    name: string,
-    releaseNotes: string[] = []
-): Promise<ReleaseList> {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("name", name);
-    formData.append("release_notes", JSON.stringify(releaseNotes));
-
-    const { data } = await apiClient.post<ReleaseList>(
-        `/v1/metadata/releases/import_systems/${projectId}/`,
-        formData,
-        multipart
-    );
-    return data;
-}
-
 // Replace the project's current content with this release. Without force, the
 // backend refuses (409) when the project has changes since its last release.
 export async function restoreRelease(

@@ -81,14 +81,6 @@ class AddedVersioningRoutesTests(TestCase):
         )
         return self.client.post(url, data={"file": file, **fields})
 
-    def _export_orders(self):
-        response = self.client.get(
-            f"{METADATA_URL}/projects/{self.project.pk}/systems/export/",
-            {"system_ids": [str(self.orders.pk)]},
-        )
-        self.assertEqual(response.status_code, 200, response.content)
-        return json.loads(response.content)
-
     # Deleting a release
 
     def test_delete_release(self):
@@ -143,87 +135,3 @@ class AddedVersioningRoutesTests(TestCase):
 
         self.assertEqual(response.status_code, 200, response.content)
         self.assertTrue(Category.objects.filter(interface=interface).exists())
-
-    # Exporting systems
-
-    def test_systems_export_only_contains_the_selected_systems(self):
-        data = self._export_orders()
-        models = {obj["model"] for obj in data["objects"]}
-        pks = {obj["pk"] for obj in data["objects"]}
-
-        self.assertNotIn("metadata.project", models)
-        self.assertIn(str(self.orders.pk), pks)
-        self.assertNotIn(str(self.billing.pk), pks)
-        self.assertIn(str(self.relation.pk), pks)
-        self.assertIn(str(self.diagram.pk), pks)
-        # The association's multiplicity has no link to a system, but is needed
-        self.assertIn("metadata.multiplicity", models)
-        self.assertNotIn(
-            "Invoice",
-            [obj["fields"].get("name") for obj in data["objects"]],
-        )
-
-    def test_systems_export_rejects_systems_of_another_project(self):
-        other = System.objects.create(project=self.target, name="Elsewhere")
-
-        response = self.client.get(
-            f"{METADATA_URL}/projects/{self.project.pk}/systems/export/",
-            {"system_ids": [str(other.pk)]},
-        )
-
-        self.assertEqual(response.status_code, 400, response.content)
-
-    # Importing systems
-
-    def test_import_systems_into_another_project(self):
-        data = self._export_orders()
-        multiplicities_before = Multiplicity.objects.count()
-
-        response = self._upload(
-            f"{METADATA_URL}/releases/import_systems/{self.target.pk}/",
-            data,
-            name="With orders",
-            release_notes=json.dumps(["Imported the orders system"]),
-        )
-
-        self.assertEqual(response.status_code, 200, response.content)
-        imported = System.objects.get(project=self.target, name="Orders")
-        self.assertNotEqual(imported.pk, self.orders.pk)
-        self.assertEqual(
-            Classifier.objects.filter(system=imported).count(),
-            Classifier.objects.filter(system=self.orders).count(),
-        )
-        self.assertEqual(Relation.objects.filter(system=imported).count(), 1)
-        self.assertEqual(Node.objects.filter(diagram__system=imported).count(), 2)
-        self.assertEqual(Multiplicity.objects.count(), multiplicities_before + 1)
-
-        release = Release.objects.get(project=self.target, name="With orders")
-        self.assertEqual(release.release_notes, ["Imported the orders system"])
-
-        # The source project is untouched
-        self.assertEqual(System.objects.filter(project=self.project).count(), 2)
-
-    def test_import_systems_twice_creates_two_copies(self):
-        data = self._export_orders()
-        url = f"{METADATA_URL}/releases/import_systems/{self.target.pk}/"
-
-        self.assertEqual(self._upload(url, data, name="First").status_code, 200)
-        self.assertEqual(self._upload(url, data, name="Second").status_code, 200)
-
-        self.assertEqual(
-            System.objects.filter(project=self.target, name="Orders").count(), 2
-        )
-
-    def test_import_systems_rejects_a_project_file(self):
-        project_file = json.loads(
-            self.client.get(f"{METADATA_URL}/projects/{self.project.pk}/export/").content
-        )
-
-        response = self._upload(
-            f"{METADATA_URL}/releases/import_systems/{self.target.pk}/",
-            project_file,
-            name="Wrong file",
-        )
-
-        self.assertEqual(response.status_code, 400, response.content)
-        self.assertFalse(System.objects.filter(project=self.target).exists())

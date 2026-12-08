@@ -548,26 +548,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/metadata/projects/{project_id}/systems/export/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export Project Systems
-         * @description Selected systems of the project, to import into a project later.
-         */
-        get: operations["metadata_api_routes_project_export_project_systems"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/metadata/releases/": {
         parameters: {
             query?: never;
@@ -666,26 +646,6 @@ export interface paths {
         post?: never;
         /** Delete Release */
         delete: operations["metadata_api_routes_releases_delete_release"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/metadata/releases/import_systems/{project_id}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Import Systems
-         * @description Add the systems from a systems export to the project, then create a release.
-         */
-        post: operations["metadata_api_routes_releases_import_systems"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1716,7 +1676,7 @@ export interface components {
             description: string;
             /**
              * Model
-             * @default mixtral-8x7b-32768
+             * @default openai/gpt-oss-120b
              */
             model: string;
         };
@@ -1728,7 +1688,7 @@ export interface components {
             description: string;
             /**
              * Model
-             * @default mixtral-8x7b-32768
+             * @default openai/gpt-oss-120b
              */
             model: string;
         };
@@ -4553,37 +4513,6 @@ export interface operations {
             };
         };
     };
-    metadata_api_routes_project_export_project_systems: {
-        parameters: {
-            query: {
-                system_ids: string[];
-            };
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-        };
-    };
     metadata_api_routes_releases_list_releases: {
         parameters: {
             query: {
@@ -4781,59 +4710,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    metadata_api_routes_releases_import_systems: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /**
-                     * File
-                     * Format: binary
-                     */
-                    file: string;
-                    /** Name */
-                    name: string;
-                    /**
-                     * Description
-                     * @default
-                     */
-                    description?: string;
-                    /**
-                     * Release Notes
-                     * @default []
-                     */
-                    release_notes?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReleaseList"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
             };
         };
     };
