@@ -12,9 +12,19 @@ def retrieve_class_name_by_id(node_id: str, diagram: str) -> str:
     for node in diagram["nodes"]:
         if node["id"] != node_id:
             continue
-        if node["cls"]["type"] == "class":
-            return model_name_sanitization(node["cls"]["name"])
+        if node["classifier"]["type"] == "class":
+            return model_name_sanitization(node["classifier"]["data"]["name"])
         return None
+
+
+def multiplicity_bounds_to_text(lower, upper) -> str:
+    """Turns the backend's bounds back into the text define_cardinality expects:
+    (1, 1) -> "1", (0, 1) -> "0..1", (0, None) -> "*", (1, None) -> "1..*"."""
+    if upper is None:
+        return "*" if lower == 0 else "1..*"
+    if lower == upper:
+        return str(lower)
+    return f"{lower}..{upper}"
 
 
 # TODO: implement different type of foreign models for differnt type of associations
@@ -23,15 +33,19 @@ def retrieve_foreign_models(node: str, diagram: str) -> List[Attribute]:
     and builds foreign model attributes for these relations"""
     out = []
     for edge in diagram["edges"]:
-        if edge["rel"]["type"] != "association":
+        if edge["relation"]["type"] != "association":
             continue
 
-        if edge["source_ptr"] == node["id"] :
+        multiplicity = edge["relation"]["data"]["multiplicity"]
+        multiplicity_source = multiplicity_bounds_to_text(multiplicity["source_lower"], multiplicity["source_upper"])
+        multiplicity_target = multiplicity_bounds_to_text(multiplicity["target_lower"], multiplicity["target_upper"])
+
+        if edge["source"] == node["id"] :
             foreign_model = Attribute(
-                retrieve_class_name_by_id(edge["target_ptr"], diagram),
+                retrieve_class_name_by_id(edge["target"], diagram),
                 AttributeType.FOREIGN_MODEL,
                 enum_literals=None,
-                cardinality=define_cardinality(edge["rel"]["multiplicity"]["source"], edge["rel"]["multiplicity"]["target"], node_is_source=True),
+                cardinality=define_cardinality(multiplicity_source, multiplicity_target, node_is_source=True),
                 derived=False,
                 body=None,
 
@@ -39,12 +53,12 @@ def retrieve_foreign_models(node: str, diagram: str) -> List[Attribute]:
             if foreign_model:
                 out.append(foreign_model)
 
-        if edge["target_ptr"] == node["id"] :
+        if edge["target"] == node["id"] :
             foreign_model = Attribute(
-                retrieve_class_name_by_id(edge["source_ptr"], diagram),
+                retrieve_class_name_by_id(edge["source"], diagram),
                 AttributeType.FOREIGN_MODEL,
                 enum_literals=None,
-                cardinality=define_cardinality(edge["rel"]["multiplicity"]["target"], edge["rel"]["multiplicity"]["source"], node_is_source=False),
+                cardinality=define_cardinality(multiplicity_target, multiplicity_source, node_is_source=False),
                 derived=False,
                 body=None,
 
@@ -58,10 +72,10 @@ def retrieve_model_attributes(metadata: str, node: str) -> List[Attribute]:
     """Function that parses the attributes of a class node from JSON to a Python objects"""
     out = []
 
-    for attribute in node["cls"]["attributes"]:
+    for attribute in node["classifier"]["data"].get("attributes") or []:
         att_type = AttributeType.NONE
         enum_literals = None
-        if attribute["type"] == "str":
+        if attribute["type"] == "string":
             att_type = AttributeType.STRING
         elif attribute["type"] == "bool":
             att_type = AttributeType.BOOLEAN
@@ -69,21 +83,15 @@ def retrieve_model_attributes(metadata: str, node: str) -> List[Attribute]:
             att_type = AttributeType.INTEGER
         elif attribute["type"] == "enum":
             att_type = AttributeType.ENUM
-            if "enum" not in attribute:
-                enum_literals = []
-            elif not attribute["enum"]:
-                enum_literals = []
-            else:
-                # TODO REWRITE: changed the input of this function, change usage here as well
-                enum_literals = get_enum_literals(metadata, attribute["enum"])
+            enum_literals = get_enum_literals(attribute.get("enum"))
         
         att = Attribute(
             name = attribute_name_sanitization(attribute["name"]),
             type = att_type,
             enum_literals = enum_literals,
             cardinality = None,
-            derived = attribute["derived"],
-            body = attribute["body"]
+            derived = attribute.get("derived", False),
+            body = attribute.get("body")
         )
         out.append(att)
 
@@ -93,10 +101,10 @@ def retrieve_model_attributes(metadata: str, node: str) -> List[Attribute]:
 def retrieve_model_custom_methods(node: str) -> List[CustomMethod]:
     """Function that parses the custom methods of a class node from JSON to a Python objects"""
     out = []
-    for custom_method in node["cls"]["methods"]:
+    for custom_method in node["classifier"]["data"].get("operations") or []:
         mtd = CustomMethod(
             name = custom_method_name_sanitization(custom_method["name"]),
-            body = custom_method["body"]
+            body = custom_method.get("body") or ""
         )
         out.append(mtd)
     
@@ -112,19 +120,19 @@ def retrieve_models(metadata: str) -> List[Model]:
     try:
         if metadata:
             for diagram in json.loads(metadata)["diagrams"]:
-                if diagram["type"] != "classes":
+                if diagram["type"] != "class":
                     continue
                 for node in diagram["nodes"]:
-                    if node["cls"]["type"] != "class":
+                    if node["classifier"]["type"] != "class":
                         continue
                     cls = Model(
-                        name = model_name_sanitization(node["cls"]["name"]),
+                        name = model_name_sanitization(node["classifier"]["data"]["name"]),
                         attributes = retrieve_model_attributes(metadata, node) + retrieve_foreign_models(node, diagram),
                         custom_methods = retrieve_model_custom_methods(node)
                     )
                     out.append(cls)
-    except:
-        raise Exception("Failed to retrieve models from metadata: parsing error")
+    except Exception as e:
+        raise Exception("Failed to retrieve models from metadata: parsing error") from e
     
     return out
 

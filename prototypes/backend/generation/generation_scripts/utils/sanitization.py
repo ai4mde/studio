@@ -57,3 +57,10 @@ def category_name_sanitization(proposed_name: str) -> str:
 
 def custom_method_name_sanitization(proposed_name: str) -> str:
     return general_name_sanitization(proposed_name)
+
+
+def enum_literal_sanitization(proposed_name: str) -> str:
+    name = general_name_sanitization(proposed_name)
+    if not name or name[0].isdigit():
+        name = "lit_" + name
+    return name

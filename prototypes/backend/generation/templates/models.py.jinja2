@@ -63,7 +63,7 @@ class {{ model.name }}(models.Model):
     {% elif attribute.type == AttributeType.ENUM %}
     class {{ attribute.name|capitalize }}(models.TextChoices):
         {% for literal in attribute.enum_literals -%}
-        {{ literal }} = '{{ literal }}', '{{ literal }}'
+        {{ enum_literal_name(literal) }} = '{{ literal|tojson }}', '{{ literal|tojson }}'
         {% endfor %}
     {{ attribute.name|lower }} = models.CharField(
         max_length=512,

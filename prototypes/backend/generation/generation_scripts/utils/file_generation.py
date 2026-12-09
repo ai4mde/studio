@@ -10,6 +10,7 @@ from utils.definitions.category import Category
 from utils.definitions.application_component import ApplicationComponent
 from utils.definitions.styling import Styling, StyleType
 from utils.definitions.settings import Settings
+from utils.sanitization import enum_literal_sanitization
 
 
 # TODO: there could be added more logic here to only add relevant
@@ -31,6 +32,7 @@ def add_jinja_globals(template: Template) -> Template:
     template.globals['SectionCustomMethod'] = SectionCustomMethod
     template.globals['Cardinality'] = Cardinality
     template.globals['Settings'] = Settings
+    template.globals['enum_literal_name'] = enum_literal_sanitization
 
     return template
 
