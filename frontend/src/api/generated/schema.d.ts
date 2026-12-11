@@ -1451,6 +1451,8 @@ export interface components {
         };
         /** SwimlaneRead */
         SwimlaneRead: {
+            /** Child Order */
+            child_order: string[];
             /**
              * Id
              * Format: uuid
@@ -1464,6 +1466,8 @@ export interface components {
         };
         /** SwimlaneTreeRead */
         SwimlaneTreeRead: {
+            /** Child Order */
+            child_order: string[];
             /**
              * Id
              * Format: uuid

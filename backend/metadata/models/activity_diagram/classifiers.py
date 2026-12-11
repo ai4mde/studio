@@ -8,6 +8,7 @@ from ..mixins.validation import ValidationMixin
 
 
 class Swimlane(ValidationMixin, ClassifierDataModel):
+    child_order = models.JSONField(default=list, blank=True)
     parent = models.ForeignKey(
         "self",
         on_delete=models.SET_NULL,

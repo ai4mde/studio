@@ -463,7 +463,9 @@ const FloatingEdge: React.FC<EdgeProps> = ({
                     fill="black"
                     style={{ pointerEvents: "auto" }}
                     onMouseDown={(event) => {
+                        if (event.button !== 0 || event.ctrlKey) return;
                         event.preventDefault();
+                        event.stopPropagation();
                         const onMouseMove = (moveEvent: MouseEvent) => {
                             const position = reactFlowInstance.screenToFlowPosition({
                                 x: moveEvent.clientX,

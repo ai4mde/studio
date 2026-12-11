@@ -21,6 +21,7 @@ class SwimlaneRead(ModelSchema):
     id: UUID = Field(alias="classifier_id")
     parent: UUID | None = Field(None, alias="parent_id")
     actor: ActorRead | None
+    child_order: list[str]
 
     class Meta:
         model = Swimlane
@@ -43,6 +44,7 @@ class SwimlaneCreate(ModelSchema):
 class SwimlaneUpdate(ModelSchema):
     parent: UUID | None = Field(None, alias="parent_id")
     actor: UUID | None = Field(None, alias="actor_id")
+    child_order: list[str] = Field(default_factory=list)
 
     class Meta:
         model = Swimlane

@@ -78,7 +78,7 @@ def update_node(
     payload: NodeUpdate,
 ):
     node = get_object_or_404(
-        Node,
+        Node.objects.select_for_update(),
         id=node_id,
     )
 

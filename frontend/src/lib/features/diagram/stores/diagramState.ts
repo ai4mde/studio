@@ -94,6 +94,7 @@ export const useDiagramStore = create<DiagramState>((set) => ({
             zIndex: getNodeDepth(e.id),
         }));
 
+        const parentNodeIds = new Set(mapped.map((node) => node.parentNode));
         const isLane = (n) => n.type === "swimlane" && !!n.data.parent;
         const lanes = mapped.filter(isLane);
 
@@ -109,20 +110,32 @@ export const useDiagramStore = create<DiagramState>((set) => ({
                             type: "swimlanegroup",
                             swimlanes: lanes
                                 .filter((l) => l.data.parent === n.data.classifierId)
-                                .map((l) => ({
+                                .map((l, index) => ({
                                     nodeId: l.id,
                                     classifierId: l.data.classifierId,
                                     actor: l.data.actor,
-                                })),
+                                    label: l.data.actor?.name ?? `Swimlane ${index + 1}`,
+                                }))
+                                .sort((a, b) => {
+                                    const order: string[] = n.data.child_order ?? [];
+                                    const aIndex = order.indexOf(a.classifierId);
+                                    const bIndex = order.indexOf(b.classifierId);
+                                    return (aIndex < 0 ? order.length : aIndex) -
+                                        (bIndex < 0 ? order.length : bIndex);
+                                }),
                         },
                     }
                     : n,
             );
 
         set(() => ({
-            nodes: [...nodes].sort(
-                (a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0),
-            ),
+            nodes: nodes
+                .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
+                .map((node) => parentNodeIds.has(node.id) || node.data.swimlanes?.length
+                    // Set the rendered layer directly so selection cannot raise the fill above edges.
+                    ? { ...node, style: { zIndex: -1 } }
+                    : node,
+                ),
         }));
     },
     edgesFromAPI: (eds) =>

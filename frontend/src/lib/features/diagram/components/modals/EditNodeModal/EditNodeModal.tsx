@@ -65,10 +65,6 @@ export const EditNodeModal: React.FC = () => {
 
     const nodeRef = React.useRef(null);
 
-    console.log("EditNodeModal node:", node);
-    console.log("EditNodeModal node.type:", node?.type);
-    console.log("EditNodeModal node.data:", node?.data);
-
     return node ? (
         createPortal(
             <div className={style.modal}>

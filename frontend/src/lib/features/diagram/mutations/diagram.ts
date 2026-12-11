@@ -103,7 +103,7 @@ export const partialUpdateNode = async (
     const payload = toNodeUpdate(data);
     await updateNode(node, payload);
 
-    invalidateDiagram(diagram);
+    await invalidateDiagram(diagram);
     if (payload.classifier) {
         invalidateClassifiers();
     }
