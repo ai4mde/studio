@@ -26,6 +26,17 @@ const FloatingEdge: React.FC<EdgeProps> = ({
         useCallback((store) => store.nodeInternals.get(target), [target]),
     );
     const { diagram } = useDiagramStore();
+    const conditionClassName = useDiagramStore((state) => {
+        const attributeId = data?.condition?.attributeId;
+        const classId = data?.condition?.target_class;
+        if (!attributeId && !classId) return undefined;
+        return state.relatedDiagrams
+            .flatMap((relatedDiagram) => relatedDiagram.nodes)
+            .find((node) => classId
+                ? node.cls === classId
+                : node.classAttributes?.some((attribute) => attribute.id === attributeId))
+            ?.name ?? data?.condition?.target_class_name;
+    });
     const reactFlowInstance = useReactFlow();
     const [drag, setDrag] = useState<{
         endpoint: "source" | "target";
@@ -320,8 +331,8 @@ const FloatingEdge: React.FC<EdgeProps> = ({
                     {data.condition.isElse
                         ? "[Else]"
                         : data.condition.aggregator
-                            ? `[${data.condition.aggregator}(${data.condition.target_class_name}.${data.condition.target_attribute}) ${data.condition.operator} ${data.condition.threshold}]`
-                            : `[${data.condition.target_class_name}.${data.condition.target_attribute} ${data.condition.operator} ${data.condition.threshold}]`}
+                            ? `[${data.condition.aggregator}(${[conditionClassName, data.condition.target_attribute].filter(Boolean).join(".")}) ${data.condition.operator} ${data.condition.threshold}]`
+                            : `[${[conditionClassName, data.condition.target_attribute].filter(Boolean).join(".")} ${data.condition.operator} ${data.condition.threshold}]`}
                 </text>
             )}
             {data?.guard && String(data.guard).trim() !== "" && !data?.condition && (

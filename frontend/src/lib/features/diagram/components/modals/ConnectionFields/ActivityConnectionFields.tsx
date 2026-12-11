@@ -22,19 +22,17 @@ export const ActivityConnectionFields: React.FC<Props> = ({
   useEffect(
     () =>
       setObject((o: any) => ({
+        ...o,
         isDirected: o.isDirected ?? true,
         type: o.type ?? "controlflow",
-        condition: sourceNode?.type == "decision"
-          ? { isElse: true }
-          : o?.condition,
-        ...o,
+        condition: o.condition ?? (sourceNode?.type === "decision" ? { isElse: true } : undefined),
       })),
     [],
   );
 
   const operators = [
-    { name: "==", label: "==", supportedTypes: ["int", "str", "bool"] },
-    { name: "!=", label: "!=", supportedTypes: ["int", "str", "bool"] },
+    { name: "==", label: "==", supportedTypes: ["int", "string", "bool"] },
+    { name: "!=", label: "!=", supportedTypes: ["int", "string", "bool"] },
     { name: "<", label: "<", supportedTypes: ["int"] },
     { name: "<=", label: "<=", supportedTypes: ["int"] },
     { name: ">", label: ">", supportedTypes: ["int"] },
@@ -61,14 +59,20 @@ export const ActivityConnectionFields: React.FC<Props> = ({
       return operator.supportedTypes;
     }
     // Find the intersection of supported types
-    return operator.supportedTypes.filter((type) => aggregator.supportedTypes.includes(type),);
+    return (operator?.supportedTypes ?? []).filter((type) => aggregator.supportedTypes.includes(type),);
 
   }
 
-  // log object.condition?.target_attribute_type when it changes
-  useEffect(() => {
-    console.log(object.condition);
-  }, [object.condition]);
+  const classes = Array.from(new Map(
+    classDiagrams?.flatMap((diagram) => diagram.nodes)
+      .filter((node) => node.type === "class")
+      .map((node) => [node.cls, node]),
+  ).values());
+  const selectedClass = object.condition?.target_class
+    ? classes.find((node) => node.cls === object.condition.target_class)
+    : classes.find((node) => node.classAttributes?.some(
+        (attribute) => attribute.id === object.condition?.attributeId && !!attribute.id,
+      ));
 
   const shouldHideGuard = hideGuard === true || sourceNode?.type === "decision" || !!object?.condition;
 
@@ -117,6 +121,7 @@ export const ActivityConnectionFields: React.FC<Props> = ({
                     ? {
                       isElse: true,
                       target_class: "",
+                      attributeId: null,
                       target_attribute: "",
                       target_attribute_type: "",
                       operator: "",
@@ -138,31 +143,25 @@ export const ActivityConnectionFields: React.FC<Props> = ({
               <FormControl size="sm" className="w-full">
                 <FormLabel>Class</FormLabel>
                 <Select
-                  value={object.condition?.target_class || ""}
+                  value={selectedClass?.cls ?? null}
                   onChange={(_, v) =>
                     setObject((o: any) => ({
                       ...o,
                       condition: {
                         ...o.condition,
                         target_class: v,
+                        attributeId: null,
                         target_attribute: "",
                         target_attribute_type: "",
                       },
                     }))
                   }
                 >
-                  {classDiagrams
-                    ?.flatMap((diagram) =>
-                      diagram.nodes.map((node) => ({
-                        id: node.id,
-                        name: node.name,
-                      }))
-                    )
-                    .map((node) => (
-                      <Option key={node.id} value={node.id}>
-                        {node.name}
-                      </Option>
-                    ))}
+                  {classes.map((node) => (
+                    <Option key={node.cls} value={node.cls}>
+                      {node.name}
+                    </Option>
+                  ))}
                 </Select>
               </FormControl>
               <FormControl size="sm" className="w-full">
@@ -175,6 +174,7 @@ export const ActivityConnectionFields: React.FC<Props> = ({
                       condition: {
                         ...o.condition,
                         aggregator: v,
+                        attributeId: null,
                         target_attribute: "",
                         target_attribute_type: "",
                         threshold: "",
@@ -201,6 +201,7 @@ export const ActivityConnectionFields: React.FC<Props> = ({
                       condition: {
                         ...o.condition,
                         operator: v,
+                        attributeId: null,
                         target_attribute: "",
                         target_attribute_type: "",
                         threshold: "",
@@ -220,45 +221,29 @@ export const ActivityConnectionFields: React.FC<Props> = ({
                 <FormControl size="sm" className="w-full">
                   <FormLabel>Target Attribute</FormLabel>
                   <Select
-                    value={object.condition?.target_attribute || ""}
-                    onChange={(_, v) => {
-                      const selectedAttribute = classDiagrams
-                        ?.flatMap((diagram) =>
-                          diagram.nodes
-                            .filter((node) => node.id === object.condition?.target_class)
-                            .flatMap((node) => node.classAttributes)
-                        )
-                        .find((attr) => attr.name === v);
-
+                    value={object.condition?.attributeId ?? null}
+                    onChange={(_, id) => {
+                      const selectedAttribute = selectedClass?.classAttributes?.find(
+                        (attribute) => attribute.id === id,
+                      );
                       setObject((o: any) => ({
                         ...o,
                         condition: {
                           ...o.condition,
-                          target_attribute: selectedAttribute?.name || "",
-                          target_attribute_type: selectedAttribute?.type || "",
+                          target_class: selectedClass?.cls,
+                          attributeId: selectedAttribute?.id ?? null,
+                          target_attribute: selectedAttribute?.name ?? "",
+                          target_attribute_type: selectedAttribute?.type ?? "",
                           threshold: "",
                         },
                       }));
                     }}
                   >
-                    {classDiagrams
-                      ?.flatMap((diagram) =>
-                        diagram.nodes
-                          .filter((node) => node.id === object.condition?.target_class)
-                          .flatMap((node) =>
-                            node.classAttributes.filter(
-                              (attr) =>
-                                getOverlappingSupportedTypes().includes(attr.type)
-                            )
-                              .map((attr) => ({
-                                name: attr.name,
-                                type: attr.type,
-                              }))
-                          )
-                      )
-                      .map((attr) => (
-                        <Option key={attr.name} value={attr.name}>
-                          {attr.name} ({attr.type})
+                    {selectedClass?.classAttributes
+                      ?.filter((attribute) => attribute.id && getOverlappingSupportedTypes().includes(attribute.type))
+                      .map((attribute) => (
+                        <Option key={attribute.id} value={attribute.id}>
+                          {attribute.name} ({attribute.type})
                         </Option>
                       ))}
                   </Select>
@@ -282,7 +267,7 @@ export const ActivityConnectionFields: React.FC<Props> = ({
                       }
                     />
                   )}
-                  {object.condition?.target_attribute_type === "str" && (
+                  {object.condition?.target_attribute_type === "string" && (
                     <Input
                       type="text"
                       value={object.condition?.threshold || ""}

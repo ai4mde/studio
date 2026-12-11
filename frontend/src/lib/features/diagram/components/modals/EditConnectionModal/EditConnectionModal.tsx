@@ -16,7 +16,7 @@ import ComponentConnectionFields from "../ConnectionFields/ComponentConnectionFi
 
 export const EditConnectionModal: React.FC = () => {
     const modalState = useEditConnectionModal();
-    const { diagram, edges, type, relatedDiagrams } = useDiagramStore();
+    const { diagram, edges, nodes, type, relatedDiagrams } = useDiagramStore();
 
     const edge = useMemo(
         () => edges.find((e) => e.id == modalState.edge),
@@ -113,6 +113,8 @@ export const EditConnectionModal: React.FC = () => {
                                         <ActivityConnectionFields
                                             object={object}
                                             setObject={setObject}
+                                            sourceNode={nodes.find((node) => node.id === edge.source)}
+                                            classDiagrams={relatedDiagrams.filter((d) => d.type === "class")}
                                             hideGuard={!!object?.condition}
                                         />
                                     )}

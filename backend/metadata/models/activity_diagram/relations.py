@@ -15,6 +15,13 @@ class ControlFlow(RelationDataModel):
         blank=True,
         related_name="control_flows",   
     )
+    target_class = models.ForeignKey(
+        "ClassClassifier",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="control_flows",
+    )
     operator = models.CharField(
         max_length=8,
         choices=OperatorType.choices,

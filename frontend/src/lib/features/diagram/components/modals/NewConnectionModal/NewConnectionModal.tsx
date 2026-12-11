@@ -55,12 +55,12 @@ export const NewConnectionModal: React.FC = () => {
 
     const sourceNode = useMemo(
         () => nodes.find((e) => e.id === source),
-        [nodes],
+        [nodes, source],
     );
 
     const targetNode = useMemo(
         () => nodes.find((e) => e.id === target),
-        [nodes],
+        [nodes, target],
     );
 
     const nodeRef = React.useRef(null);
@@ -125,7 +125,7 @@ export const NewConnectionModal: React.FC = () => {
                                 <ActivityConnectionFields
                                     object={object}
                                     sourceNode={sourceNode}
-                                    classDiagrams={relatedDiagrams.filter((d) => d.type == "classes")}
+                                    classDiagrams={relatedDiagrams.filter((d) => d.type === "class")}
                                     setObject={setObject}
                                 />
                             ) : null}

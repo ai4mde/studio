@@ -4,7 +4,7 @@ import { createNode, updateNode, deleteNode as deleteApiNode } from "../../../..
 import { createEdge, updateEdge, deleteEdge as deleteApiEdge } from "../../../../api/diagram/edge";
 import { queryClient } from "$lib/shared/hooks/queryClient";
 import { queryKeys } from "../../../../api/querykeys";
-import { classifierDataToApi, classifierTypeToApi, multiplicityToApi } from "./fields";
+import { classifierDataToApi, classifierTypeToApi, controlFlowToApi, multiplicityToApi } from "./fields";
 
 // Fields that now live on the node itself instead of in the classifier data
 const NODE_FIELDS = ["height", "width", "color", "font"] as const;
@@ -134,7 +134,7 @@ export const addEdge = async (
         target_id: target,
         relation: {
             type,
-            data: relationData,
+            data: type === "controlflow" ? controlFlowToApi(relationData) : relationData,
         },
     } as EdgeCreate);
 
@@ -152,7 +152,7 @@ export const toEdgeUpdate = (data: any): EdgeUpdate => {
         if (type === "association" || type === "composition") {
             relationData.multiplicity = multiplicityToApi(relationData.multiplicity);
         }
-        payload.relation = { data: relationData };
+        payload.relation = { data: type === "controlflow" ? controlFlowToApi(relationData) : relationData };
     }
 
     for (const field of ["width", "color", "font", "rounded", "source_offset", "target_offset"]) {

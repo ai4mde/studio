@@ -65,6 +65,39 @@ export const classifierTypeToApi = (type: string) =>
 export const classifierTypeFromApi = (type: string) =>
     TYPE_API_TO_FRONTEND[type] ?? type;
 
+export const controlFlowToApi = (data: Record<string, any>) => {
+    const { condition, weight, guard } = data;
+    return {
+        guard: guard ?? "",
+        weight: weight === "" ? null : weight ?? null,
+        ...(condition && {
+            is_else: !!condition.isElse,
+            attribute_id: condition.isElse ? null : condition.attributeId ?? null,
+            target_class_id: !condition.isElse && condition.aggregator === "count"
+                ? condition.target_class || null
+                : null,
+            operator: condition.isElse ? "" : condition.operator ?? "",
+            aggregator: condition.isElse ? "" : condition.aggregator ?? "",
+            comparison_value: condition.isElse ? "" : String(condition.threshold ?? ""),
+        }),
+    };
+};
+
+export const controlFlowFromApi = (data: Record<string, any>) => ({
+    ...data,
+    condition: data.is_else || data.operator ? {
+        isElse: data.is_else,
+        attributeId: data.attribute?.id,
+        target_class: data.target_class_id,
+        target_class_name: data.target_class_name,
+        target_attribute: data.attribute?.name,
+        target_attribute_type: data.attribute?.type,
+        operator: data.operator,
+        aggregator: data.aggregator,
+        threshold: data.comparison_value,
+    } : undefined,
+});
+
 // Multiplicity is shown as "1", "0..1", "*" or "1..*" in the UI,
 // the backend stores a lower and an upper bound (null means *)
 const MULTIPLICITY_BOUNDS: Record<string, [number, number | null]> = {

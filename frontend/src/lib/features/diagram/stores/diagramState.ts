@@ -2,7 +2,7 @@ import type { Node } from "reactflow";
 import { create } from "zustand";
 import { applyNodeChanges } from "$diagram/events/node";
 import { DiagramState, RelatedNode } from "../types/diagramState";
-import { classifierDataFromApi, classifierTypeFromApi, multiplicityFromApi } from "../mutations/fields";
+import { classifierDataFromApi, classifierTypeFromApi, controlFlowFromApi, multiplicityFromApi } from "../mutations/fields";
 
 export const useDiagramStore = create<DiagramState>((set) => ({
     nodes: [],
@@ -148,7 +148,9 @@ export const useDiagramStore = create<DiagramState>((set) => ({
                 source: e?.source,
                 target: e?.target,
                 data: {
-                    ...(e?.relation?.data ?? {}),
+                    ...(e?.relation?.type === "controlflow"
+                        ? controlFlowFromApi(e.relation.data ?? {})
+                        : e?.relation?.data ?? {}),
                     multiplicity: multiplicityFromApi(e?.relation?.data?.multiplicity),
                     type: e?.relation?.type,
                     relationId: e?.relation?.id,

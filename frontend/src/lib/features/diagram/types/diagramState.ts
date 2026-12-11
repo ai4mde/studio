@@ -1,6 +1,7 @@
 import { Edge, EdgeChange, Node, NodeChange } from "reactflow";
 
 export type classAttribute = {
+    id?: string | null;
     name: string;
     type: string;
 }

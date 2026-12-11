@@ -2788,6 +2788,10 @@ export interface components {
         /** ControlFlowRead */
         ControlFlowRead: {
             attribute: components["schemas"]["AttributeRead"] | null;
+            /** Target Class Id */
+            target_class_id: string | null;
+            /** Target Class Name */
+            target_class_name: string | null;
             /**
              * Guard
              * @default
@@ -3135,6 +3139,8 @@ export interface components {
         };
         /** ControlFlowCreate */
         ControlFlowCreate: {
+            /** Target Class Id */
+            target_class_id?: string | null;
             /**
              * Guard
              * @default
