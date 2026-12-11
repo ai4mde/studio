@@ -151,7 +151,7 @@ def find_parent_models_by_id(metadata: str, primary_class_class_ptr: str) -> Lis
                     out.append(model_name_sanitization(model_name))
     return out
 
-## TODO REWRITE: Continue rewriting from here
+
 def retrieve_section_attributes(metadata: str, section: str) -> List[SectionAttribute]:
     if not section:
         return []
@@ -159,10 +159,12 @@ def retrieve_section_attributes(metadata: str, section: str) -> List[SectionAttr
         return []
     
     out = []
-    for attribute in section["attributes"]:
+    section_attributes = sorted(section["attributes"], key=lambda sa: sa.get("order", 0))
+    for section_attribute in section_attributes:
+        attribute = section_attribute["attribute"]
         attribute_type = None
         enum_literals = None
-        if attribute["type"] == "str":
+        if attribute["type"] == "string":
             attribute_type  = AttributeType.STRING
         elif attribute["type"] == "int":
             attribute_type  = AttributeType.INTEGER
@@ -170,15 +172,14 @@ def retrieve_section_attributes(metadata: str, section: str) -> List[SectionAttr
             attribute_type  = AttributeType.BOOLEAN
         elif attribute["type"] == "enum":
             attribute_type  = AttributeType.ENUM
-            # TODO REWRITE: changed the input of this function, change usage here as well
-            enum_literals = get_enum_literals(metadata, attribute["enum"])
+            enum_literals = get_enum_literals(attribute.get("enum"))
 
         att = SectionAttribute(
             name = attribute_name_sanitization(attribute["name"]),
             type = attribute_type,
             enum_literals = enum_literals,
             updatable = True, # TODO: frontend management of updatable attributes
-            derived = attribute["derived"]
+            derived = attribute.get("derived", False)
         )
         out.append(att)
 
@@ -188,14 +189,15 @@ def retrieve_section_attributes(metadata: str, section: str) -> List[SectionAttr
 def retrieve_section_custom_methods(section: str) -> List[str]:
     if not section:
         return []
-    if "methods" not in section:
+    if "operations" not in section:
         return []
     
     out = []
-    for custom_method in section["methods"]:
+    for section_operation in section["operations"]:
+        custom_method = section_operation["operation"]
         mtd = SectionCustomMethod(
             name = custom_method["name"],
-            body = custom_method["body"]
+            body = custom_method.get("body") or ""
         )
         out.append(mtd)
     
@@ -211,20 +213,21 @@ def retrieve_section_components(application_name: str, page_name: str, metadata:
     out = []
     try:
         for application_component in json.loads(metadata)["interfaces"]:
-            if app_name_sanitization(application_component["label"]) != application_name:
+            if app_name_sanitization(application_component["name"]) != application_name:
                 continue
             
-            if "pages" not in application_component["value"]["data"]: # no pages in interface
+            if not application_component.get("pages"): # no pages in interface
                 return []
 
-            for page in application_component["value"]["data"]["pages"]:
+            for page in application_component["pages"]:
                 if page["name"] != page_name:
                     continue
 
-                for page_section in page["sections"]:
+                page_sections = sorted(page.get("page_sections") or [], key=lambda ps: ps.get("order", 0))
+                for page_section in page_sections:
                     section = None
-                    page_section_id = page_section["value"]
-                    for application_section in application_component["value"]["data"]["sections"]:
+                    page_section_id = page_section["section"]
+                    for application_section in application_component.get("sections") or []:
                         if application_section["id"] == page_section_id:
                             section = application_section
                     
@@ -236,19 +239,19 @@ def retrieve_section_components(application_name: str, page_name: str, metadata:
                         name = section["name"],
                         application = application_name,
                         page = page_name,
-                        primary_model = find_model_by_class_ptr(metadata, section["class"]), # TODO: there might be a quicker method than this
-                        parent_models = find_parent_models_by_id(metadata, section["class"]), # TODO: quicker method?
+                        primary_model = find_model_by_class_ptr(metadata, section["uml_class"]), # TODO: there might be a quicker method than this
+                        parent_models = find_parent_models_by_id(metadata, section["uml_class"]), # TODO: quicker method?
                         attributes = retrieve_section_attributes(metadata, section),
-                        has_create_operation = section["operations"]["create"],
-                        has_delete_operation = section["operations"]["delete"],
-                        has_update_operation = section["operations"]["update"],
+                        has_create_operation = section["allow_create"],
+                        has_delete_operation = section["allow_delete"],
+                        has_update_operation = section["allow_update"],
                         custom_methods = retrieve_section_custom_methods(section),
-                        text = section.get("text", "")
+                        text = section.get("text") or ""
                     )
                     out.append(sec)
             return out
-    except:
-        raise Exception("Failed to retrieve section components from metadata: parsing error")
+    except Exception as e:
+        raise Exception("Failed to retrieve section components from metadata: parsing error") from e
 
     return out
 
@@ -264,12 +267,12 @@ def retrieve_categories(application_name: str, metadata: str) -> List[Category]:
 
     try:
         for application_component in json.loads(metadata)["interfaces"]:
-            if "categories" not in application_component["value"]["data"]: # empty interface
+            if not application_component.get("categories"): # empty interface
                 continue
-            if app_name_sanitization(application_component["label"]) != application_name:
+            if app_name_sanitization(application_component["name"]) != application_name:
                 continue
 
-            for category in application_component["value"]["data"]["categories"]:
+            for category in application_component["categories"]:
                 cat = Category(
                     id = category["id"],
                     name = category["name"],
@@ -280,7 +283,22 @@ def retrieve_categories(application_name: str, metadata: str) -> List[Category]:
 
     return out
 
+def find_category_name_by_id(application_component: dict, category_id: str) -> str | None:
+    for category in application_component.get("categories") or []:
+        if category["id"] == category_id:
+            return category["name"]
+    return None
 
+
+def find_action_name_by_id(metadata: str, action_id: str) -> str | None:
+    for diagram in json.loads(metadata)["diagrams"]:
+        if diagram["type"] != "activity":
+            continue
+        for node in diagram["nodes"]:
+            classifier = node["classifier"]
+            if classifier["id"] == action_id and classifier["type"] == "action":
+                return classifier["data"]["name"]
+    return None
 
 def retrieve_pages(application_name: str, metadata: str) -> List[Page]:
     '''Function that retrieves the pages corresponding to application_name from
@@ -293,32 +311,33 @@ def retrieve_pages(application_name: str, metadata: str) -> List[Page]:
 
     try:
         for application_component in json.loads(metadata)["interfaces"]:
-            if "pages" not in application_component["value"]["data"]: # empty interface
+            if not application_component.get("pages"): # empty interface
                 continue
-            sanitized_application_label = app_name_sanitization(application_component["label"])
+            sanitized_application_label = app_name_sanitization(application_component["name"])
             if sanitized_application_label != application_name:
                 continue
 
-            for page in application_component["value"]["data"]["pages"]:
+            for page in application_component["pages"]:
                 category = None
-                if page["category"] != None:
-                    category = page["category"]["value"]["name"]
+                if page.get("category"):
+                    category = find_category_name_by_id(application_component, page["category"])
                 pg = Page(
                     id = page["id"],
                     name = page["name"],
                     application = sanitized_application_label,
                     category = category,
-                    activity_name = page['action']['label'] if page.get('action') else None,
-                    type = page["type"]['value'] if page.get('type') else 'normal',
+                    activity_name = find_action_name_by_id(metadata, page["action"]) if page.get("action") else None,
+                    type = page.get("type") or "normal",
                     section_components = retrieve_section_components(application_name=application_name, page_name=page["name"], metadata=metadata)
                 )
                 out.append(pg)
-    except:
-        raise Exception("Failed to retrieve pages from metadata: parsing error")
+    except Exception as e:
+        raise Exception("Failed to retrieve pages from metadata: parsing error") from e
 
     return out
 
 
+## TODO REWRITE: Continue rewriting from here
 def retrieve_models_on_pages(application_component: ApplicationComponent) -> dict[Page, Dict[str, List[Model]]]:
     '''Function that returns all primary models & foreign/parent models on pages inside
     application_component'''

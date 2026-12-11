@@ -123,6 +123,15 @@ class {{ page }}_{{ section_component }}_DeleteView(GenericDeleteView):
 
 {# List views #}
 {% for page in pages %}
+{% if not models_on_pages[page]['primary_models'] -%}
+{# A page without sections has no model to list: render it as a plain page #}
+class {{ application_name }}_{{ page }}_ListView(GenericTemplateView):
+    {% if authentication_present -%}
+    required_roles = ['{{ application_name }}']
+    {% endif -%}
+    template_name='{{ application_name }}_{{ page }}.html'
+
+{% else -%}
 class {{ application_name }}_{{ page }}_ListView(GenericListView):
     {% if authentication_present -%}
     required_roles = ['{{ application_name }}']
@@ -158,6 +167,7 @@ class {{ application_name }}_{{ page }}_ListView(GenericListView):
         return context
 
     {% endif -%}
+{% endif -%}
 {% endfor -%}
 
 
