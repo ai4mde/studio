@@ -134,7 +134,7 @@ export const EditNodeModal: React.FC = () => {
                                                     attribute="customCode"
                                                     classes={
                                                         relatedDiagrams
-                                                            .filter((diagram) => diagram.type === 'classes')
+                                                            .filter((diagram) => diagram.type === "class")
                                                             .flatMap((diagram) => diagram.nodes.filter((node) => node.type === "class").map((node) => node.name))
                                                     }
                                                 />

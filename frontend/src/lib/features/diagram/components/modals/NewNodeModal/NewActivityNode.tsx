@@ -68,7 +68,6 @@ export const NewActivityNode: React.FC<Props> = ({ object, uniqueActors, existin
             ...o,
             customCode: updateCode,
         }));
-        handleCloseCodeEditor();
     }
 
     const onChangeRole = (newRole: string | null) => {

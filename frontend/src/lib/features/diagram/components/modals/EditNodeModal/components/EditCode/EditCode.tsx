@@ -1,6 +1,5 @@
 import { partialUpdateNode } from "$diagram/mutations/diagram";
 import { useDiagramStore } from "$diagram/stores";
-import { Save } from "lucide-react";
 import React, { useState } from "react";
 import { Node } from "reactflow";
 import { Button } from "@mui/joy";
@@ -14,22 +13,17 @@ type Props = {
 
 export const EditCode: React.FC<Props> = ({ node, attribute, classes }) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [code, setCode] = useState(node.data[attribute]);
     const { diagram } = useDiagramStore();
 
     const handleOpenModal = () => setIsModalOpen(true);
     const handleCloseModal = () => setIsModalOpen(false);
 
-    const handleSaveCode = (updatedCode: string) => {
-        setCode(updatedCode);
+    const handleSaveCode = (updatedCode: string) =>
         partialUpdateNode(diagram, node.id, {
             cls: {
-                ...node.data,
                 [attribute]: updatedCode,
             },
         });
-        handleCloseModal();
-    };
 
     return (
         <div className="flex w-full flex-col gap-2 font-mono">
@@ -48,7 +42,7 @@ export const EditCode: React.FC<Props> = ({ node, attribute, classes }) => {
                 open={isModalOpen}
                 onClose={handleCloseModal}
                 onSave={handleSaveCode}
-                initialCode={code}
+                initialCode={node.data[attribute]}
                 classes={classes}
             />
         </div>
