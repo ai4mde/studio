@@ -346,37 +346,36 @@ def retrieve_styling(application_name: str, metadata: str)  -> Styling:
     
     try:
         for application_component in json.loads(metadata)["interfaces"]:
-            if app_name_sanitization(application_component["label"]) != application_name:
+            if app_name_sanitization(application_component["name"]) != application_name:
                 continue
-            if "styling" not in application_component["value"]["data"]: # empty interface
-                return Styling() # return default object
-            
-            styling = application_component["value"]["data"]["styling"]
-            if "selectedStyle" not in styling:
+
+            styling = application_component
+
+            if "style" not in styling:
                 style_type = StyleType.BASIC
-            elif styling["selectedStyle"] == "basic":
+            elif styling["style"] == "basic":
                 style_type = StyleType.BASIC
-            elif styling["selectedStyle"] == "abstract":
+            elif styling["style"] == "abstract":
                 style_type = StyleType.ABSTRACT
-            elif styling["selectedStyle"] == "modern":
+            elif styling["style"] == "modern":
                 style_type = StyleType.MODERN
 
             if "radius" not in styling:
                 radius = 10
             else:
                 radius = styling["radius"]
-            if "backgroundColor" not in styling:
+            if "background_color" not in styling:
                 background_color = "#FFFFFF"
             else:
-                background_color = styling["backgroundColor"]
-            if "accentColor" not in styling:
+                background_color = styling["background_color"]
+            if "accent_color" not in styling:
                 accent_color = "#777777"
             else:
-                accent_color = styling["accentColor"]
-            if "textColor" not in styling:
+                accent_color = styling["accent_color"]
+            if "text_color" not in styling:
                 text_color = "#000000"
             else:
-                text_color = styling["textColor"]
+                text_color = styling["text_color"]
 
             return Styling(
                 style_type = style_type,
@@ -385,8 +384,8 @@ def retrieve_styling(application_name: str, metadata: str)  -> Styling:
                 accent_color = accent_color,
                 background_color = background_color
             )
-    except:
-        return Styling()
+    except Exception as e:
+        print(f"Error occurred while retrieving styling: {e}")
 
 def retrieve_settings(application_name: str, metadata: str) -> Settings:
     if metadata in ["", None]:
@@ -395,17 +394,13 @@ def retrieve_settings(application_name: str, metadata: str) -> Settings:
     manager_access = False
     try:
         for application_component in json.loads(metadata)["interfaces"]:
-            if app_name_sanitization(application_component["label"]) != application_name:
+            if app_name_sanitization(application_component["name"]) != application_name:
                 continue
-            if "settings" not in application_component['value']['data']:
-                return Settings(manager_access=manager_access)
-            settings = application_component["value"]["data"]["settings"]
             return Settings(
-                manager_access=settings['managerAccess']
-                if 'managerAccess' in settings else False
+                manager_access=application_component.get("manager_access", False)
             )
-    except:
-        return Settings(manager_access=manager_access)
+    except Exception as e:
+        print(f"Error occurred while retrieving settings: {e}")
     
 
 def retrieve_manager_roles(metadata: str) -> List[str]:
