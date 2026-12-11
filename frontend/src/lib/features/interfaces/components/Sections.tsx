@@ -148,11 +148,14 @@ export const Sections: React.FC<Props> = () => {
     };
 
     const toggleClass = async (sectionIndex: number, cls) => {
+        if (data[sectionIndex].class === cls.id) return;
         setSelectedClass(cls.id);
         const newData = [...data];
         newData[sectionIndex].class = cls.id;
         setSelectedAttributes([]);
         newData[sectionIndex].attributes = [];
+        setSelectedCustomMethods([]);
+        newData[sectionIndex].methods = [];
         setData(newData);
     };
 

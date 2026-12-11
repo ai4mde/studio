@@ -191,3 +191,9 @@ export async function deleteSectionAttribute(
         `/v1/metadata/interfaces/section-attributes/${sectionAttributeId}/`
     );
 }
+
+export async function createSectionOperation(
+    payload: components["schemas"]["SectionOperationCreate"],
+): Promise<void> {
+    await apiClient.post("/v1/metadata/interfaces/section-operations/", payload);
+}

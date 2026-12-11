@@ -1,15 +1,23 @@
 // The frontend still uses the old (mostly camelCase) names for some classifier
 // fields, the new backend uses snake_case. Map between them in one place so
 // the components don't have to know about it.
-const FRONTEND_TO_API: Record<string, string> = {
+const CLASSIFIER_FIELD_NAMES = {
     isAutomatic: "is_automatic",
     customCode: "custom_code",
-    cls: "uml_class",
 };
 
-const API_TO_FRONTEND: Record<string, string> = Object.fromEntries(
-    Object.entries(FRONTEND_TO_API).map(([frontend, api]) => [api, frontend]),
-);
+const FRONTEND_TO_API = {
+    ...CLASSIFIER_FIELD_NAMES,
+    cls: "uml_class_id",
+    signal: "signal_id",
+};
+
+const API_TO_FRONTEND = {
+    ...Object.fromEntries(
+        Object.entries(CLASSIFIER_FIELD_NAMES).map(([frontend, api]) => [api, frontend]),
+    ),
+    uml_class: "cls",
+};
 
 const renameKeys = (
     data: Record<string, any>,

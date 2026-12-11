@@ -13,6 +13,7 @@ export type EditorContent = {
         allow_update: boolean;
         allow_delete: boolean;
         attributes: string[];
+        operationIds: string[];
     }[];
     pages: {
         id: string;
@@ -45,6 +46,9 @@ export const editorToContent = (
         attributes: (s.attributes ?? [])
             .map((a: any) => a?.id)
             .filter(Boolean),
+        operationIds: Array.from(new Set<string>(
+            (s.methods ?? []).map((method: any) => method?.id).filter(Boolean),
+        )),
     })),
     pages: pages.map((p) => ({
         id: p.id,
@@ -77,6 +81,7 @@ export const contentToEditor = (
         attributes: s.attributes
             .map((sa) => attributesById[sa.attribute.id!])
             .filter(Boolean),
+        methods: s.operations.map(({ operation }) => operation),
     }));
 
     const pages = data.pages.map((p) => {

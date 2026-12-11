@@ -5,6 +5,7 @@ import {
     createPageSection,
     createSection,
     createSectionAttribute,
+    createSectionOperation,
     deleteCategory,
     deletePage,
     deleteSection,
@@ -61,6 +62,12 @@ export const saveInterfaceContent = async (
                 section_id: created.id!,
                 attribute_id: attributeId,
                 order,
+            });
+        }
+        for (const operationId of section.operationIds) {
+            await createSectionOperation({
+                section_id: created.id!,
+                operation_id: operationId,
             });
         }
     }
