@@ -18,19 +18,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import CryptoJS from 'crypto-js';
 import { listClassifiers } from "../../../../api/metadata/classifier";
 import type { DiagramReadFull } from "../../../../api/diagram/diagram";
+import type { components } from "../../../../api/generated/schema";
+import type { InterfaceSummary } from "../../../../api/metadata/interface";
 import { useAtom } from "jotai";
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import Select from "react-select";
 
-type PrototypeInput = {
-    name: string;
-    description?: string;
-    system: string;
-    running?: boolean;
-    metadata: Record<string, any>;
-    database_hash?: string;
-};
+type PrototypeInput = components["schemas"]["PrototypeCreate"];
 
 type PrototypeOutput = {
     id: string;
@@ -46,7 +41,9 @@ export const CreatePrototype: React.FC = () => {
     const { systemId } = useParams();
     const [interfaces, isSuccessInterfaces] = useSystemInterfaces(systemId);
     const [diagrams, isSuccessDiagrams] = useSystemDiagrams(systemId);
-    const [selectedInterfaces, setSelectedInterfaces] = useState([]);
+    const [selectedInterfaces, setSelectedInterfaces] = useState<
+        { label: string; value: InterfaceSummary }[]
+    >([]);
     const [error, setError] = useState<string | null>(null);
     const [generationError, setGenerationError] = useState<string | null>(null);
     const [useAuthentication, setUseAuthentication] = useState(true);
@@ -105,28 +102,8 @@ export const CreatePrototype: React.FC = () => {
         PrototypeInput
     >({
         mutationFn: async (input) => {
-            const { name, description, system, metadata } = input;
-            if (selectedDatabasePrototype) {
-                const { data } = await authAxios.post(`v1/generator/prototypes/?database_prototype_name=${selectedDatabasePrototype.label}`, {
-                    name,
-                    description,
-                    system_id: system,
-                    metadata,
-                    database_hash: databaseHash,
-                });
-                return data
-            }
-            else {
-                const { data } = await authAxios.post(`v1/generator/prototypes/?database_prototype_name=`, {
-                    name,
-                    description,
-                    system_id: system,
-                    metadata,
-                    database_hash: databaseHash,
-                });
-                return data
-            }
-
+            const { data } = await authAxios.post("v1/generator/prototypes/", input);
+            return data;
         },
         onError: (error) => {
             setGenerationError("An error occurred while creating the prototype!");
@@ -141,12 +118,6 @@ export const CreatePrototype: React.FC = () => {
         const formData = new FormData(e.currentTarget);
         const name = `${formData.get("name")}`.trim();
         const description = `${formData.get("description")}`;
-        const running = Boolean(`${formData.get("running")}`);
-        const metadata = {
-            "diagrams": diagrams,
-            "interfaces": selectedInterfaces,
-            "useAuthentication": useAuthentication,
-        };
 
         const alphanumericRegex = /^[a-zA-Z0-9]+$/;
         if (!alphanumericRegex.test(name)) {
@@ -154,18 +125,15 @@ export const CreatePrototype: React.FC = () => {
             return;
         }
 
-        if (!databaseHash) {
-            setError("No database hash.");
-            return;
-        }
+        if (!systemId || !isSuccessInterfaces) return;
 
         mutateAsync({
             name,
             description,
-            system: systemId || "",
-            running,
-            metadata,
-            database_hash: databaseHash,
+            system_id: systemId,
+            interface_ids: selectedInterfaces.flatMap(({ value }) => value.id ? [value.id] : []),
+            use_authentication: useAuthentication,
+            database_prototype_name: selectedDatabasePrototype?.label,
         }).then(() => {
             queryClient.invalidateQueries({ queryKey: ['prototypes', systemId] })
             close();
@@ -232,7 +200,7 @@ export const CreatePrototype: React.FC = () => {
                             name="interfaces"
                             options={interfaces.map((e) => ({ label: e.name, value: e }))}
                             value={selectedInterfaces}
-                            onChange={(newValue) => setSelectedInterfaces(newValue ? newValue.map((v) => v.value) : [])}
+                            onChange={(newValue) => setSelectedInterfaces([...newValue])}
                         />
 
                     </FormControl>
