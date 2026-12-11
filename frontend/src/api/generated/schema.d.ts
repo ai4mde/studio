@@ -1137,6 +1137,8 @@ export interface components {
         /** AttributeRead */
         AttributeRead: {
             enum: components["schemas"]["EnumRead"] | null;
+            /** Enum Id */
+            enum_id: string | null;
             /** Id */
             id?: string | null;
             /** Name */

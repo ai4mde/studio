@@ -90,7 +90,7 @@ export const useSaveAttributes = (classifierId: string) => {
                     name: a.name ?? "",
                     type: a.type,
                     derived: !!a.derived,
-                    ...(typeof a.enum === "string" ? { enum_id: a.enum } : {}),
+                    enum_id: a.type === "enum" ? a.enum_id ?? null : null,
                     description: a.description ?? null,
                     body: a.body ?? null,
                 }),

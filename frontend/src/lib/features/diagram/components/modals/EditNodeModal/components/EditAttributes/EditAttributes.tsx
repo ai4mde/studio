@@ -62,7 +62,7 @@ const EditAttributes: React.FC<Props> = ({ node }) => {
                         setAttributes((s: any) => {
                             s.push({
                                 type: "string",
-                                enum: null,
+                                enum_id: null,
                                 derived: false,
                             });
                             return [...s];

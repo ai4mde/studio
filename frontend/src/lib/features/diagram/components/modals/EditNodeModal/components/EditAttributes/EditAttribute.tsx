@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import Select from "react-select";
+import Select, { type SingleValue } from "react-select";
 import { Node } from "reactflow";
 import Editor from "@monaco-editor/react";
 import { Button, FormControl, FormLabel, Textarea, Tooltip } from "@mui/joy";
@@ -18,7 +18,7 @@ const EditAttribute: React.FC<{
     create?: boolean;
     node: Node;
 }> = ({ attribute, del, update, dirty, create, node }) => {
-    const { diagram, systemId } = useDiagramStore();
+    const systemId = useDiagramStore((state) => state.systemId);
     const [openEditMenu, setOpenEditMenu] = useState(false);
     const [openGenerateModal, setOpenGenerateModal] = useState(false);
     const [generationError, setGenerationError] = useState<string | null>(null);
@@ -53,27 +53,22 @@ const EditAttribute: React.FC<{
 
     const selectOptions = [...staticOptions, ...dynamicOptions];
 
-    const [selectedOption, setSelectedOption] = useState(null);
-    const handleSelectChange = (selectedOption) => {
-        console.log('Selected value:', selectedOption.value); // Access the value
-        setSelectedOption(selectedOption);
-        if (selectedOption.value === "enum") {
-            let updatedAttribute = {
-                ...attribute,
-                type: 'enum',
-                enum: selectedOption.id
-            };
-            update(updatedAttribute);
-        }
-        else {
-            let updatedAttribute = {
-                ...attribute,
-                type: selectedOption.value,
-                enum: null
-            };
-            update(updatedAttribute);
-        }
-    }
+    const savedEnumOption = attribute.enum_id && attribute.enum
+        ? { value: "enum", id: attribute.enum_id, label: `enum: ${attribute.enum.name}` }
+        : null;
+    const selectedOption = attribute.type === "enum"
+        ? dynamicOptions.find((option) => option.id === attribute.enum_id) ?? savedEnumOption
+        : staticOptions.find((option) => option.value === attribute.type) ?? null;
+
+    const handleSelectChange = (option: SingleValue<(typeof selectOptions)[number]>) => {
+        if (!option) return;
+        update({
+            ...attribute,
+            type: option.value,
+            enum_id: option.value === "enum" ? option.id : null,
+            enum: null,
+        });
+    };
 
     const generateAttribute = async (event) => {
         event.preventDefault();
@@ -138,13 +133,7 @@ const EditAttribute: React.FC<{
                 ></input>
                 <span className="p-2">:</span>
                 <Select
-                    value={
-                        selectOptions.find((option) =>
-                            attribute?.type === "enum"
-                                ? option.id === attribute?.enum
-                                : option.value === attribute?.type
-                        )
-                    }
+                    value={selectedOption}
                     options={selectOptions}
                     getOptionValue={(option) => option.id}
                     getOptionLabel={(option) => option.label}

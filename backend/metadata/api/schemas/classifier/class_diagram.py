@@ -61,6 +61,7 @@ class EnumUpdate(ModelSchema):
 
 class AttributeRead(ModelSchema):
     enum: EnumRead | None
+    enum_id: UUID | None
 
     class Meta:
         model = Attribute
