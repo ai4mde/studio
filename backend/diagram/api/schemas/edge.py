@@ -15,11 +15,18 @@ class ControlPoint(Schema):
     y_position: int
     order: int
 
+
+class EndpointOffset(Schema):
+    x: float
+    y: float
+
 class EdgeRead(ModelSchema):
     relation: RelationRead  # type: ignore[valid-type]
     source: UUID
     target: UUID
     control_points: list[ControlPoint]
+    source_offset: EndpointOffset | None
+    target_offset: EndpointOffset | None
     class Meta:
         model = Edge
         fields = [
@@ -69,6 +76,8 @@ class EdgeUpdate(ModelSchema):
     relation: RelationUpdate | None = None
     # When sent, replaces all control points of the edge
     control_points: list[ControlPoint] | None = None
+    source_offset: EndpointOffset | None = None
+    target_offset: EndpointOffset | None = None
 
     class Meta:
         model = Edge

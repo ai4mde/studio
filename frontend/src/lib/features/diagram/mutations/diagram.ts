@@ -155,7 +155,7 @@ export const toEdgeUpdate = (data: any): EdgeUpdate => {
         payload.relation = { data: relationData };
     }
 
-    for (const field of ["width", "color", "font", "rounded"]) {
+    for (const field of ["width", "color", "font", "rounded", "source_offset", "target_offset"]) {
         if (data?.data && field in data.data) {
             payload[field] = data.data[field];
         }
@@ -182,7 +182,7 @@ export const partialUpdateEdge = async (
 ) => {
     await updateEdge(edge, toEdgeUpdate(data));
 
-    invalidateDiagram(diagram);
+    await invalidateDiagram(diagram);
 };
 
 export const deleteEdge = async (diagram: string, edge: string) => {

@@ -34,6 +34,8 @@ class Edge(models.Model):
         blank=True,
     )
     rounded = models.BooleanField(default=False)
+    source_offset = models.JSONField(null=True, blank=True)
+    target_offset = models.JSONField(null=True, blank=True)
 
     @property
     def source(self):

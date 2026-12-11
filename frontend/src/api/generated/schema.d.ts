@@ -2810,6 +2810,13 @@ export interface components {
              */
             comparison_value: string | null;
         };
+        /** EndpointOffset */
+        EndpointOffset: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** ControlPoint */
         ControlPoint: {
             /** X Position */
@@ -2895,6 +2902,8 @@ export interface components {
             target: string;
             /** Control Points */
             control_points: components["schemas"]["ControlPoint"][];
+            source_offset: components["schemas"]["EndpointOffset"] | null;
+            target_offset: components["schemas"]["EndpointOffset"] | null;
             /** Id */
             id?: string | null;
             /**
@@ -3260,6 +3269,8 @@ export interface components {
             relation?: components["schemas"]["RelationUpdate"] | null;
             /** Control Points */
             control_points?: components["schemas"]["ControlPoint"][] | null;
+            source_offset?: components["schemas"]["EndpointOffset"] | null;
+            target_offset?: components["schemas"]["EndpointOffset"] | null;
             /** Width */
             width?: number | null;
             /** Color */

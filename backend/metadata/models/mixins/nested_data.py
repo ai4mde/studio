@@ -1,7 +1,5 @@
 from typing import Any, ClassVar
 
-from django.db import models
-
 
 class NestedDataMixin:
     nested_forward: ClassVar[dict[str, dict[str, Any]]] = {}

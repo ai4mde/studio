@@ -82,7 +82,7 @@ def update_edge(
     payload: EdgeUpdate,
 ):
     edge = get_object_or_404(
-        Edge,
+        Edge.objects.select_for_update(),
         id=edge_id,
     )
 

@@ -41,6 +41,34 @@ export const useDiagramStore = create<DiagramState>((set) => ({
             // edges: [], // applyEdgeChanges(changes, state.edges, state.diagramURL),
         })),
     nodesFromAPI: (nds) => {
+        const nodesById = new Map(nds.map((node) => [node.id, node]));
+
+        function getNodeDepth(nodeId: string): number {
+            let depth = 0;
+            let currentNode = nodesById.get(nodeId);
+            const visited = new Set([nodeId]);
+
+            while (currentNode?.parent) {
+                const parentId = currentNode.parent;
+
+                if (visited.has(parentId)) {
+                    throw new Error(`Cycle detected in node hierarchy at node ${parentId}`);
+                }
+
+                const parentNode = nodesById.get(parentId);
+
+                if (!parentNode) {
+                    throw new Error(`Parent node with ID ${parentId} not found for node ${currentNode.id}`);
+                }
+
+                visited.add(parentId);
+                depth++;
+                currentNode = parentNode;
+            }
+
+            return depth;
+        }
+
         const mapped: Node[] = nds.map((e) => ({
             id: e.id,
             type: classifierTypeFromApi(e.classifier.type),
@@ -63,9 +91,7 @@ export const useDiagramStore = create<DiagramState>((set) => ({
 
             parentNode: e.parent ?? null,
             connectable: true,
-            zIndex: ["system_boundary", "swimlane"].includes(classifierTypeFromApi(e.classifier.type))
-                ? -1
-                : e.parent ? 0 : 1,
+            zIndex: getNodeDepth(e.id),
         }));
 
         const isLane = (n) => n.type === "swimlane" && !!n.data.parent;
@@ -95,7 +121,7 @@ export const useDiagramStore = create<DiagramState>((set) => ({
 
         set(() => ({
             nodes: [...nodes].sort(
-                (a, b) => Number(!!a.parentNode) - Number(!!b.parentNode),
+                (a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0),
             ),
         }));
     },
@@ -118,6 +144,8 @@ export const useDiagramStore = create<DiagramState>((set) => ({
                         color: e?.color,
                         font: e?.font,
                         rounded: e?.rounded,
+                        source_offset: e?.source_offset,
+                        target_offset: e?.target_offset,
                         position_handlers: (e?.control_points ?? []).map((point) => ({
                             x: point.x_position,
                             y: point.y_position,

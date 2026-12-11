@@ -1,6 +1,5 @@
 import { getEdgeParams } from "$diagram/components/utils";
-import { Position } from "postcss";
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { EdgeProps, getStraightPath, useStore, useReactFlow } from "reactflow";
 import { partialUpdateEdge } from "$diagram/mutations/diagram";
 import { useDiagramStore } from "$diagram/stores";
@@ -26,16 +25,22 @@ const FloatingEdge: React.FC<EdgeProps> = ({
     const targetNode = useStore(
         useCallback((store) => store.nodeInternals.get(target), [target]),
     );
+    const { diagram } = useDiagramStore();
+    const reactFlowInstance = useReactFlow();
+    const [drag, setDrag] = useState<{
+        endpoint: "source" | "target";
+        offset: PositionHandler;
+        saving: boolean;
+    } | null>(null);
+
     if (!sourceNode || !targetNode) {
         return null;
     }
 
-    const { diagram } = useDiagramStore();
-    const reactFlowInstance = useReactFlow();
     const edgeData = (data?.edge_data ?? {}) as any;
     const positionHandlers = (edgeData.position_handlers ?? []) as PositionHandler[];
-    const sourceOffset = (edgeData.source_offset ?? { x: 0, y: 0 }) as PositionHandler;
-    const targetOffset = (edgeData.target_offset ?? { x: 0, y: 0 }) as PositionHandler;
+    const sourceOffset = drag?.endpoint === "source" ? drag.offset : edgeData.source_offset ?? { x: 0, y: 0 };
+    const targetOffset = drag?.endpoint === "target" ? drag.offset : edgeData.target_offset ?? { x: 0, y: 0 };
 
     const edgeSegmentsCount = positionHandlers.length + 1;
     const edgeSegmentsArray = [];
@@ -196,47 +201,53 @@ const FloatingEdge: React.FC<EdgeProps> = ({
         });
     };
 
-    const startEndpointDrag =
-        (which: "source" | "target") =>
-            (event: React.MouseEvent<SVGCircleElement>) => {
+    const endpointDragHandlers = (endpoint: "source" | "target") => {
+        const base = endpoint === "source" ? { x: sx, y: sy } : { x: tx, y: ty };
+        const offsetAt = (event: React.PointerEvent<SVGCircleElement>) => {
+            const position = reactFlowInstance.screenToFlowPosition({
+                x: event.clientX,
+                y: event.clientY,
+            });
+            return { x: position.x - base.x, y: position.y - base.y };
+        };
+
+        return {
+            onPointerDown: (event: React.PointerEvent<SVGCircleElement>) => {
+                if (event.button !== 0 || drag) return;
                 event.preventDefault();
                 event.stopPropagation();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                setDrag({
+                    endpoint,
+                    offset: endpoint === "source" ? sourceOffset : targetOffset,
+                    saving: false,
+                });
+            },
+            onPointerMove: (event: React.PointerEvent<SVGCircleElement>) => {
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                    setDrag({ endpoint, offset: offsetAt(event), saving: false });
+                }
+            },
+            onPointerUp: async (event: React.PointerEvent<SVGCircleElement>) => {
+                if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                const offset = offsetAt(event);
+                setDrag({ endpoint, offset, saving: true });
 
-                const base = which === "source" ? { x: sx, y: sy } : { x: tx, y: ty };
-
-                const onMouseMove = (moveEvent: MouseEvent) => {
-                    const pos = reactFlowInstance.screenToFlowPosition({
-                        x: moveEvent.clientX,
-                        y: moveEvent.clientY,
+                try {
+                    await partialUpdateEdge(diagram, id, {
+                        data: { [`${endpoint}_offset`]: offset },
                     });
-
-                    const circle = event.target as SVGCircleElement;
-                    circle.setAttribute("cx", String(pos.x));
-                    circle.setAttribute("cy", String(pos.y));
-                };
-
-                const onMouseUp = (upEvent: MouseEvent) => {
-                    window.removeEventListener("mousemove", onMouseMove);
-                    window.removeEventListener("mouseup", onMouseUp);
-
-                    const pos = reactFlowInstance.screenToFlowPosition({
-                        x: upEvent.clientX,
-                        y: upEvent.clientY,
-                    });
-
-                    const newOffset = { x: pos.x - base.x, y: pos.y - base.y };
-
-                    partialUpdateEdge(diagram, id, {
-                        data:
-                            which === "source"
-                                ? { source_offset: newOffset }
-                                : { target_offset: newOffset },
-                    });
-                };
-
-                window.addEventListener("mousemove", onMouseMove);
-                window.addEventListener("mouseup", onMouseUp);
-            };
+                } catch (error) {
+                    console.error("Could not save edge endpoint", error);
+                } finally {
+                    setDrag(null);
+                }
+            },
+            onLostPointerCapture: () => {
+                setDrag((current) => current?.saving ? current : null);
+            },
+        };
+    };
 
     const socketSweep = (
         cx: number, cy: number,
@@ -432,16 +443,16 @@ const FloatingEdge: React.FC<EdgeProps> = ({
                 cy={startY}
                 r={4}
                 fill="black"
-                style={{ pointerEvents: "auto", cursor: "grab" }}
-                onMouseDown={startEndpointDrag("source")}
+                style={{ pointerEvents: "auto", cursor: "grab", touchAction: "none" }}
+                {...endpointDragHandlers("source")}
             />
             <circle
                 cx={endX}
                 cy={endY}
                 r={4}
                 fill="black"
-                style={{ pointerEvents: "auto", cursor: "grab" }}
-                onMouseDown={startEndpointDrag("target")}
+                style={{ pointerEvents: "auto", cursor: "grab", touchAction: "none" }}
+                {...endpointDragHandlers("target")}
             />
             {positionHandlers.map((handler, index) => (
                 <circle
