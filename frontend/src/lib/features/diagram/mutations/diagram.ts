@@ -6,6 +6,7 @@ import { queryClient } from "$lib/shared/hooks/queryClient";
 import { queryKeys } from "../../../../api/querykeys";
 import { classifierDataToApi, classifierTypeToApi, controlFlowToApi, multiplicityToApi } from "./fields";
 
+
 // Fields that now live on the node itself instead of in the classifier data
 const NODE_FIELDS = ["height", "width", "color", "font"] as const;
 
@@ -47,11 +48,15 @@ export const addNode = async (diagram: string, data: any) => {
 };
 
 // Adds a node for an existing classifier of the same system
-export const importNode = async (diagram: string, classifierId: string) => {
+export const importNode = async (
+    diagram: string,
+    classifierId: string,
+    position?: {x: number; y: number },
+) => {
     await createNode(diagram, {
         classifier_id: classifierId,
-        x_position: 0,
-        y_position: 0,
+        x_position: position?.x ?? 0,
+        y_position: position?.y ?? 0,
     } as NodeCreate);
 
     invalidateDiagram(diagram);

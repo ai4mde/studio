@@ -1,19 +1,21 @@
-import { addNode, partialUpdateNode } from "$diagram/mutations/diagram";
-import { useDiagramStore } from "$diagram/stores";
-import { useNewNodeModal } from "$diagram/stores/modals";
 import Button from "@mui/joy/Button";
 import { X } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Draggable from "react-draggable";
+
+import { addNode } from "$diagram/mutations/diagram";
+import { useDiagramStore } from "$diagram/stores";
+import { useNewNodeModal } from "$diagram/stores/modals";
 import { NewActivityNode } from "./NewActivityNode";
 import { NewClassNode } from "./NewClassNode";
 import { NewUsecaseNode } from "./NewUsecaseNode";
 import { NewComponentNode } from "./NewComponentNode"
-import style from "./newnodemodal.module.css";
 import { listClassifiers, classifierNameExists } from "../../../../../../api/metadata/classifier";
 import { useClassifiers } from "../../../../../../api/metadata/hooks/classifier";
 import type { ClassifierRead } from "../../../../../../api/metadata/classifier";
+import style from "./newnodemodal.module.css";
+
 
 export const NewNodeModal: React.FC = () => {
     const UNIQUE_NAME_TYPES = new Set([
@@ -26,7 +28,7 @@ export const NewNodeModal: React.FC = () => {
     ]);
 
     const { diagram, type, nodes, uniqueActors, relatedDiagrams, systemId } = useDiagramStore();
-    const { close } = useNewNodeModal();
+    const { close, position } = useNewNodeModal();
 
     const {
         data: classifiers = [],
@@ -100,6 +102,7 @@ export const NewNodeModal: React.FC = () => {
                     type: "swimlane",
                     height: Number(height),
                     width: Number(width),
+                    position,
                 });
                 parentClassifierId = parent.classifier.id;
             }
@@ -134,7 +137,7 @@ export const NewNodeModal: React.FC = () => {
 }
 
         // 3) Create all non-swimlane nodes (object/event allowed to repeat)
-        addNode(diagram, object);
+        addNode(diagram, { ...object, position });
         close();
     };
 

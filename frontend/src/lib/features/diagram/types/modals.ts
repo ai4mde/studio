@@ -1,12 +1,14 @@
 export type NewNodeModalState = {
     active: boolean;
-    open: () => void;
+    position?: { x: number; y: number };
+    open: (position?: { x: number; y: number }) => void;
     close: () => void;
 };
 
 export type ImportNodeModalState = {
     active: boolean;
-    open: () => void;
+    position?: { x: number; y: number };
+    open: (position?: { x: number; y: number }) => void;
     close: () => void;
 };
 

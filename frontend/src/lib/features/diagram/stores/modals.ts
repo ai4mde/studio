@@ -63,14 +63,16 @@ export const useConfirmDeleteRelationModal = () => {
 
 export const useNewNodeModal = create<NewNodeModalState>((set) => ({
     active: false,
-    open: () => set(() => ({ active: true })),
-    close: () => set(() => ({ active: false })),
+    position: undefined,
+    open: (position) => set(() => ({ active: true, position })),
+    close: () => set(() => ({ active: false, position: undefined })),
 }));
 
 export const useImportNodeModal = create<ImportNodeModalState>((set) => ({
     active: false,
-    open: () => set(() => ({ active: true })),
-    close: () => set(() => ({ active: false })),
+    position: undefined,
+    open: (position) => set(() => ({ active: true, position })),
+    close: () => set(() => ({ active: false, position: undefined })),
 }));
 
 

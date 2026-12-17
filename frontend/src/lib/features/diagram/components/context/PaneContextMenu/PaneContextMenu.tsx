@@ -1,6 +1,3 @@
-import ContextMenu from "$diagram/components/context/ContextMenu/ContextMenu";
-import { usePaneContextMenu } from "$diagram/stores/contextMenus";
-import { useImportNodeModal, useNewNodeModal } from "$diagram/stores/modals";
 import {
     Bot,
     BoxSelect,
@@ -11,11 +8,19 @@ import {
     Plus,
 } from "lucide-react";
 import React from "react";
+import { useReactFlow } from "reactflow";
+
+import ContextMenu from "$diagram/components/context/ContextMenu/ContextMenu";
+import { usePaneContextMenu } from "$diagram/stores/contextMenus";
+import { useImportNodeModal, useNewNodeModal } from "$diagram/stores/modals";
 
 const PaneContextMenu: React.FC = () => {
     const { x, y, close } = usePaneContextMenu();
     const newNodeModal = useNewNodeModal();
     const importNodeModal = useImportNodeModal();
+    // Set position to cursor location when opening the modal
+    const { screenToFlowPosition } = useReactFlow();
+    const position = screenToFlowPosition({ x, y });
 
     return (
         <ContextMenu x={x} y={y}>
@@ -23,7 +28,7 @@ const PaneContextMenu: React.FC = () => {
                 <li>
                     <button
                         onClick={() => {
-                            newNodeModal.open();
+                            newNodeModal.open(position);
                             close();
                         }}
                     >
@@ -34,7 +39,7 @@ const PaneContextMenu: React.FC = () => {
                 <li>
                     <button
                         onClick={() => {
-                            importNodeModal.open();
+                            importNodeModal.open(position);
                             close();
                         }}
                     >
