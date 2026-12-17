@@ -1,9 +1,9 @@
-import { deleteNode, partialUpdateNode } from "$diagram/mutations/diagram";
-import { useDiagramStore } from "$diagram/stores";
 import React, { useEffect, useState } from "react";
 import { Node } from "reactflow";
 import { Select, Option, Button, IconButton } from "@mui/joy";
 import { ArrowDown, ArrowUp, TrashIcon } from "lucide-react";
+import { deleteNode, partialUpdateNode } from "$diagram/mutations/diagram";
+import { useDiagramStore } from "$diagram/stores";
 import DeleteConfirmationModal from "$diagram/components/modals/DeleteConfirmationModal/DeleteConfirmationModal";
 import styles from './editswimlane.module.css';
 
@@ -15,6 +15,7 @@ type Swimlane = {
     nodeId: string;
     label: string;
     classifierId: string;
+    actor?: { name?: string } | null;
 };
 
 export const EditSwimlane: React.FC<Props> = ({ node }) => {
@@ -22,7 +23,9 @@ export const EditSwimlane: React.FC<Props> = ({ node }) => {
     const [savingOrder, setSavingOrder] = useState(false);
     const [orderError, setOrderError] = useState(false);
     useEffect(() => setValue(node.data.swimlanes), [node.data.swimlanes]);
-    const { diagram, nodes } = useDiagramStore();
+    const { diagram, nodes, uniqueActors } = useDiagramStore();
+    const [changingActor, setChangingActor] = useState(false);
+    const [actorError, setActorError] = useState(false);
     const [selectedLaneId, setSelectedLaneId] = useState<string | null>(null);
     const [showPopup, setShowPopup] = useState(false);
     const [deletingLane, setDeletingLane] = useState(false);
@@ -31,6 +34,29 @@ export const EditSwimlane: React.FC<Props> = ({ node }) => {
     const laneActions = selectedLane ? nodes.filter(({ data }) =>
         (data?.swimlane?.id ?? data?.swimlane) === selectedLane.classifierId,
     ) : [];
+
+        // The lane's actor comes nested without its id, so match actors by name.
+    // An actor already used by another lane can't be chosen again.
+    const usedActorNames = value
+        .filter((lane) => lane.nodeId !== selectedLaneId)
+        .map((lane) => lane.actor?.name);
+    const actorOptions = uniqueActors.filter((actor) => !usedActorNames.includes(actor.name));
+    const currentActor = uniqueActors.find((actor) => actor.name === selectedLane?.actor?.name);
+
+    const changeActor = async (actorClassifierId: string | null) => {
+        if (!selectedLane || !actorClassifierId || changingActor) return;
+        setChangingActor(true);
+        setActorError(false);
+        try {
+            await partialUpdateNode(diagram, selectedLane.nodeId, {
+                cls: { actor_id: actorClassifierId },
+            });
+        } catch {
+            setActorError(true);
+        } finally {
+            setChangingActor(false);
+        }
+    };
 
     const handleConfirmDelete = async (deleteChildren: boolean) => {
         if (!selectedLane || deletingLane || savingOrder) return;
@@ -173,6 +199,24 @@ export const EditSwimlane: React.FC<Props> = ({ node }) => {
             </div>
             {selectedLane && (
                 <>
+                    <div className="flex w-full flex-col gap-2 font-mono">
+                        <span className='w-full border-b border-solid border-gray-400 py-1 font-mono text-xs'>
+                            Swimlane Actor
+                        </span>
+                        <Select
+                            value={currentActor?.cls ?? null}
+                            disabled={changingActor || deletingLane || savingOrder}
+                            onChange={(_, newValue) => void changeActor(newValue)}
+                            placeholder="Select actor..."
+                        >
+                            {actorOptions.map((actor) => (
+                                <Option key={actor.cls} value={actor.cls}>
+                                    {actor.name}
+                                </Option>
+                            ))}
+                        </Select>
+                        {actorError && <p role="alert">Could not change the actor.</p>}
+                    </div>
                     <div className="flex w-full flex-col gap-2 font-mono">
                         <span className='w-full border-b border-solid border-gray-400 py-1 font-mono text-xs'>
                             Delete Swimlane
