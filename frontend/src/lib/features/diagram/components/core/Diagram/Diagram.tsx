@@ -1,10 +1,10 @@
 import { useAtom } from "jotai";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { LinearProgress } from "@mui/joy";
 import { toSvg } from 'html-to-image';
 import { Download, Move3d } from 'lucide-react';
-import { Background, ControlButton, Controls, ReactFlow } from "reactflow";
+import { Background, ControlButton, Controls, ReactFlow, Node } from "reactflow";
 import "reactflow/dist/style.css";
 
 import {
@@ -36,7 +36,6 @@ import {
     useEditNodeModal,
     useNewConnectionModal,
 } from "$diagram/stores/modals";
-import { authAxios } from "$lib/features/auth/state/auth";
 import { queryClient } from "$shared/hooks/queryClient";
 import { navigationPortalAtom } from "$shared/hooks/navigationPortal";
 import { useSystem } from "../../../../../../api/metadata/hooks/system";
@@ -47,6 +46,23 @@ const multiSelectionKeyCodes = ["Meta", "Shift"];
 
 type Props = {
     diagram: string;
+};
+
+// Overlapping nodes: smaller ones go in front of larger ones. The nesting depth
+// (the zIndex nodesFromAPI gives each node) stays the first rule, so children
+// stay in front of their parent; within a level, the size decides.
+// React Flow measures each node after drawing it (node.width / node.height).
+const stackBySize = (nodes: Node[]): Node[] => {
+    const area = (n: Node) => (n.width && n.height ? n.width * n.height : Infinity);
+    const largestFirst = [...nodes].sort((a, b) =>
+        area(a) === area(b) ? 0 : area(a) > area(b) ? -1 : 1,
+    );
+    const rank = new Map(largestFirst.map((n, i) => [n.id, i]));
+
+    return nodes.map((n) => ({
+        ...n,
+        zIndex: (n.zIndex ?? 0) * 1000 + (rank.get(n.id) ?? 0),
+    }));
 };
 
 const Diagram: React.FC<Props> = ({ diagram }) => {
@@ -93,6 +109,11 @@ const Diagram: React.FC<Props> = ({ diagram }) => {
         [relatedDiagrams],
     )
 
+    const stackedNodes = useMemo(
+        () => stackBySize(diagramStore.nodes),
+        [diagramStore.nodes],
+    );
+
     if (!isSuccess) {
         return <LinearProgress className="absolute top-0 left-0 right-0" />;
     }
@@ -104,7 +125,7 @@ const Diagram: React.FC<Props> = ({ diagram }) => {
         >
             <Markers />
             <ReactFlow
-                nodes={diagramStore.nodes}
+                nodes={stackedNodes}
                 onNodesChange={
                     diagramStore.lock ? diagramStore.onNodesChange : undefined
                 }
