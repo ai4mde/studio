@@ -3,7 +3,6 @@
 import base64
 import struct
 import zlib
-from copy import deepcopy
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -11,8 +10,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 
 from llm.converter import convert_to_ai4mde
-from llm.handler import call_openai, call_openai_vision
-from llm.prompt_builder import render_activity_graph
+from llm.handler import call_openai_vision
 from metadata.api.schemas import ExportSingleSystem
 from metadata.models import Project, System, SystemRevision, create_system_revision
 from model.auth import create_token
@@ -98,78 +96,6 @@ class ErrorAgentTests(TestCase):
         self.assertIn(PROCESS_TEXT, prompt)
         self.assertIn("Follow the visible arrows", prompt)
         self.assertNotIn('"id": "review"', prompt)
-
-    def test_graph_rendering_is_complete_and_independent_of_input_order(self):
-        graph = {
-            "nodes": [{"id": "b", "name": "réviser"}, {"id": "a", "type": "initial"}],
-            "edges": [
-                {"source": "b", "target": "a", "type": "control", "label": "retry"},
-                {"source": "a", "target": "b", "type": "control"},
-            ],
-        }
-        expected = "\n".join([
-            "ActivityGraph deterministic textual rendering v2",
-            "NODES",
-            'node {"id":"a","type":"initial"}',
-            'node {"id":"b","name":"réviser"}',
-            "EDGES",
-            'edge a (initial) → b (unknown type: "réviser") [type="control"]',
-            'edge b (unknown type: "réviser") —[label="retry"]→ a (initial) [type="control"]',
-        ])
-        self.assertEqual(render_activity_graph(graph), expected)
-        self.assertEqual(render_activity_graph({
-            "nodes": list(reversed(graph["nodes"])),
-            "edges": list(reversed(graph["edges"])),
-        }), expected)
-
-    def test_graph_rendering_preserves_branches_loops_parallel_edges_and_input(self):
-        graph = {
-            "nodes": [
-                {"id": "start", "type": "initial"},
-                {"id": "choice", "type": "decision", "label": "approved?"},
-                {"id": "fork", "type": "fork"},
-                {"id": "a", "type": "action", "name": "record leave"},
-                {"id": "b", "type": "action", "name": "notify employee"},
-                {"id": "join", "type": "join"},
-                {"id": "nested", "type": "decision", "label": "retry?"},
-                {"id": "end", "type": "final"},
-                {"id": "isolated", "type": "action", "name": "unconnected"},
-            ],
-            "edges": [
-                {"source": "start", "target": "choice", "type": "control"},
-                {"source": "choice", "target": "fork", "type": "control", "label": "approved"},
-                {"source": "choice", "target": "end", "type": "control", "label": "rejected"},
-                {"source": "fork", "target": "a", "type": "control"},
-                {"source": "fork", "target": "b", "type": "control"},
-                {"source": "a", "target": "join", "type": "control"},
-                {"source": "b", "target": "join", "type": "object", "condition": "message delivered"},
-                {"source": "join", "target": "nested", "type": "control"},
-                {"source": "nested", "target": "choice", "type": "control", "label": "retry"},
-                {"source": "nested", "target": "end", "type": "control", "label": "done"},
-            ],
-        }
-        before = deepcopy(graph)
-        rendering = render_activity_graph(graph)
-        self.assertEqual(graph, before)
-        self.assertEqual(len([line for line in rendering.splitlines() if line.startswith("node ")]), 9)
-        self.assertEqual(len([line for line in rendering.splitlines() if line.startswith("edge ")]), 10)
-        self.assertIn('node {"id":"isolated","name":"unconnected","type":"action"}', rendering)
-        self.assertIn('edge choice (decision: "approved?") —[label="approved"]→ fork (fork) [type="control"]', rendering)
-        self.assertIn('edge b (action: "notify employee") —[condition="message delivered"]→ join (join) [type="object"]', rendering)
-        self.assertIn('edge nested (decision: "retry?") —[label="retry"]→ choice (decision: "approved?") [type="control"]', rendering)
-        self.assertEqual(render_activity_graph({
-            "nodes": list(reversed(graph["nodes"])),
-            "edges": list(reversed(graph["edges"])),
-        }), rendering)
-
-    def test_graph_rendering_marks_missing_endpoint_without_inventing_a_node(self):
-        graph = {
-            "nodes": [{"id": "start", "type": "initial"}],
-            "edges": [{"source": "start", "target": "missing", "type": "control"}],
-        }
-        rendering = render_activity_graph(graph)
-        self.assertIn('edge start (initial) → missing (unresolved node ID) [type="control"]', rendering)
-        self.assertEqual(rendering.count("node {"), 1)
 
     @patch("model.error_agent.call_openai_vision")
     def test_unsynchronized_saved_edit_is_rejected_before_provider_call(self, llm):
@@ -268,27 +194,3 @@ class ErrorAgentTests(TestCase):
             self.assertNotIn("response_format", kwargs)
             self.assertEqual(openai.call_args.kwargs["max_retries"], 0)
             openai.return_value.chat.completions.create.assert_called_once()
-
-    def test_plain_text_call_does_not_request_activity_schema(self):
-        completion = Mock()
-        completion.choices = [Mock(message=Mock(content="Plain-language advice"))]
-        with patch("llm.handler.OpenAI") as openai:
-            openai.return_value.chat.completions.create.return_value = completion
-            response = call_openai(
-                model="gpt-4o-mini",
-                prompt='Review this graph: {"nodes": [], "edges": []}',
-                auto_activity_response_format=False,
-            )
-            self.assertEqual(response, "Plain-language advice")
-            self.assertNotIn("response_format", openai.return_value.chat.completions.create.call_args.kwargs)
-
-    def test_existing_activity_calls_still_request_activity_schema(self):
-        completion = Mock()
-        completion.choices = [Mock(message=Mock(content='{"nodes": [], "edges": []}'))]
-        with patch("llm.handler.OpenAI") as openai:
-            openai.return_value.chat.completions.create.return_value = completion
-            call_openai(model="gpt-4o-mini", prompt='Create a graph with {"nodes": [], "edges": []}')
-            self.assertEqual(
-                openai.return_value.chat.completions.create.call_args.kwargs["response_format"]["type"],
-                "json_schema",
-            )

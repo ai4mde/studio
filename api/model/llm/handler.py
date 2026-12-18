@@ -288,7 +288,6 @@ def call_openai(
     *,
     response_format: Optional[Dict[str, Any]] = None,
     require_structured_output: bool = False,
-    auto_activity_response_format: bool = True,
 ) -> str:
     run_id = f"call_openai_{uuid.uuid4().hex[:8]}"
     # region agent log
@@ -312,7 +311,7 @@ def call_openai(
             "model": model,
         }
         structured_response_format = response_format
-        if structured_response_format is None and auto_activity_response_format and model in {"gpt-4o-mini", "gpt-4o"} and _is_activity_prompt(prompt):
+        if structured_response_format is None and model in {"gpt-4o-mini", "gpt-4o"} and _is_activity_prompt(prompt):
             structured_response_format = _activity_response_format()
 
         if structured_response_format is not None:
