@@ -44,6 +44,11 @@ def read_prototype(request, id: UUID):
     return get_object_or_404(Prototype, id=id)
 
 
+@router.post("/stop_prototypes/", response=bool)
+def stop_prototypes(request):
+    return stop_prototypes_service()
+
+
 @router.get("/{str:database_hash}/", response=list[PrototypeRead])
 def list_prototypes_hash(request, database_hash: str):
     return Prototype.objects.filter(database_hash=database_hash)
@@ -76,11 +81,6 @@ def update_prototype(
             **payload.model_dump()
         )
     )
-
-
-@router.post("/stop_prototypes/", response=bool)
-def stop_prototypes(request):
-    return stop_prototypes_service()
 
 
 @router.post("/run/{uuid:prototype_id}/", response=bool)

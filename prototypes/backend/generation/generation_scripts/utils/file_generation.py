@@ -33,6 +33,7 @@ def add_jinja_globals(template: Template) -> Template:
     template.globals['Cardinality'] = Cardinality
     template.globals['Settings'] = Settings
     template.globals['enum_literal_name'] = enum_literal_sanitization
+    template.globals['python_repr'] = repr
 
     return template
 

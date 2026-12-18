@@ -31,7 +31,7 @@ def authentication_is_present(metadata: str) -> bool:
         raise Exception("Metadata is empty")
     
     metadata_json = json.loads(metadata)
-    if "useAuthentication" in metadata_json:
+    if "use_authentication" in metadata_json:
         return metadata_json["use_authentication"]
     
     return False
@@ -86,14 +86,9 @@ def find_model_id_by_class_ptr(metadata: str, class_ptr: str) -> str | None:
     return None
 
 
-SOURCE_ACCEPTABLE_CARDINALITIES = [
+PARENT_CARDINALITIES = [
     Cardinality.ZERO_MANY_TO_ONE,
     Cardinality.ONE_MANY_TO_ONE
-    # TODO: maybe more?
-]
-TARGET_ACCEPTABLE_CARDINALITIES = [
-    Cardinality.ONE_TO_ZERO_MANY,
-    Cardinality.ONE_TO_ONE_MANY
     # TODO: maybe more?
 ]
 
@@ -102,7 +97,7 @@ def multiplicity_to_string(lower: int, upper: int | None) -> str:
     values = {
         (1, 1): "1",
         (0, 1): "0..1",
-        (0, None): "0..*",
+        (0, None): "*",
         (1, None): "1..*"
     }
     
@@ -140,14 +135,14 @@ def find_parent_models_by_id(metadata: str, primary_class_class_ptr: str) -> Lis
                     source, target, node_is_source=True
                 )
                 model_name = find_model_by_id(metadata, edge["target"])
-                if model_name and cardinality in SOURCE_ACCEPTABLE_CARDINALITIES:
+                if model_name and cardinality in PARENT_CARDINALITIES:
                     out.append(model_name_sanitization(model_name))
             if edge["target"] == primary_class_id:
                 cardinality = define_cardinality(
-                    source, target, node_is_source=False
+                    target, source, node_is_source=False
                 )
                 model_name = find_model_by_id(metadata, edge["source"])
-                if model_name and cardinality in TARGET_ACCEPTABLE_CARDINALITIES:
+                if model_name and cardinality in PARENT_CARDINALITIES:
                     out.append(model_name_sanitization(model_name))
     return out
 
@@ -337,7 +332,6 @@ def retrieve_pages(application_name: str, metadata: str) -> List[Page]:
     return out
 
 
-## TODO REWRITE: Continue rewriting from here
 def retrieve_models_on_pages(application_component: ApplicationComponent) -> dict[Page, Dict[str, List[Model]]]:
     '''Function that returns all primary models & foreign/parent models on pages inside
     application_component'''
@@ -427,12 +421,9 @@ def retrieve_manager_roles(metadata: str) -> List[str]:
         raise Exception("Failed to retrieve manager roles from metadata: metadata is empty")
     manager_roles = []
     for application_component in json.loads(metadata)["interfaces"]:
-        if "settings" not in application_component['value']['data']:
+        if not application_component.get("manager_access"):
             continue
-        settings = application_component["value"]["data"]["settings"]
-        if "managerAccess" not in settings or not settings["managerAccess"]:
-            continue
-        manager_roles.append(app_name_sanitization(application_component["label"]))
+        manager_roles.append(app_name_sanitization(application_component["name"]))
     return manager_roles
 
 

@@ -88,7 +88,7 @@ export const ShowPrototypes: React.FC<Props> = () => {
     const handleRun = async (prototypeId: string) => {
         setLoading((prev) => ({ ...prev, [prototypeId]: true }));
         try {
-            await authAxios.post(`/v1/generator/prototypes/run/${prototypeId}`);
+            await authAxios.post(`/v1/generator/prototypes/run/${prototypeId}/`);
         } catch (error) {
             console.error('Error making run request:', error);
         } finally {

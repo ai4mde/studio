@@ -63,7 +63,7 @@ class {{ model.name }}(models.Model):
     {% elif attribute.type == AttributeType.ENUM %}
     class {{ attribute.name|capitalize }}(models.TextChoices):
         {% for literal in attribute.enum_literals -%}
-        {{ enum_literal_name(literal) }} = '{{ literal|tojson }}', '{{ literal|tojson }}'
+        {{ enum_literal_name(literal) }} = {{ python_repr(literal) }}, {{ python_repr(literal) }}
         {% endfor %}
     {{ attribute.name|lower }} = models.CharField(
         max_length=512,
@@ -78,7 +78,10 @@ class {{ model.name }}(models.Model):
 
     {% if model.object_name_attribute %}
     def __str__(self):
-        return str(self.{{ model.object_name_attribute }})
+        value = self.{{ model.object_name_attribute }}
+        if value is None or value == "":
+            return super().__str__()
+        return str(value)
     {% endif %}
 
     {%- for custom_method in model.custom_methods %}
