@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type HitlOperation = "refinement" | "restore" | "sync";
+export type HitlOperation = "refinement" | "restore" | "sync" | "detect";
 
 type HitlOperationState = {
     activeOperation: HitlOperation | null;

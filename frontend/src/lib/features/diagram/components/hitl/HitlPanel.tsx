@@ -25,15 +25,61 @@ import {
     Modal,
     ModalClose,
     ModalDialog,
+    Textarea,
 } from "@mui/joy";
 import { useMutation } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
+import { toPng } from "html-to-image";
 import { useAtom } from "jotai";
-import { Bot, History, RefreshCw, RotateCcw } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import { Bot, History, RefreshCw, RotateCcw, ScanSearch } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
 
 type Props = {
     diagramId: string;
+};
+
+type ErrorDetectionResponse = {
+    response: string;
+    revision_id: string;
+};
+
+type DetectionIssue = {
+    issue: string;
+    explanation: string;
+    instruction: string;
+};
+
+const parseDetectionIssues = (response: string): DetectionIssue[] | null => {
+    const issues: DetectionIssue[] = [];
+    let current: Partial<DetectionIssue> = {};
+    let section: keyof DetectionIssue | null = null;
+    const complete = () => current.issue?.trim() && current.explanation?.trim() && current.instruction?.trim();
+
+    for (const line of response.split(/\r?\n/)) {
+        if (!line.trim() || /^\s*\d+[.)]\s*$/.test(line)) continue;
+        const heading = line.match(/^\s*(?:\d+[.)]\s*)?(?:\*\*)?(Issue|Explanation|Suggested refinement instruction)(?:\*\*)?:(?:\*\*)?\s*(.*)$/i);
+        if (heading) {
+            const nextSection = heading[1].toLowerCase() === "suggested refinement instruction"
+                ? "instruction" : heading[1].toLowerCase() as "issue" | "explanation";
+            if (nextSection === "issue") {
+                if (section) {
+                    if (!complete()) return null;
+                    issues.push(current as DetectionIssue);
+                }
+                current = {};
+            } else if (nextSection === "explanation" ? !current.issue || current.explanation : !current.explanation || current.instruction) {
+                return null;
+            }
+            section = nextSection;
+            current[section] = heading[2].trim();
+        } else {
+            if (!section) return null;
+            current[section] = [current[section], line.trim()].filter(Boolean).join("\n");
+        }
+    }
+    if (!complete()) return null;
+    issues.push(current as DetectionIssue);
+    return issues;
 };
 
 const revisionOriginLabel: Record<string, string> = {
@@ -61,6 +107,60 @@ const candidateMeta = (revision: HitlRevision) => {
     return `Candidate ${revision.candidate_index} of ${revision.candidate_count}`;
 };
 
+const captureDiagramPng = async (nodeCount: number, edgeCount: number): Promise<string> => {
+    const flow = document.querySelector<HTMLElement>(".react-flow");
+    const exportRoot = flow?.parentElement;
+    const fitView = flow?.querySelector<HTMLButtonElement>(".react-flow__controls-fitview");
+    if (!flow || !exportRoot || !fitView) {
+        throw new Error("Diagram capture: The diagram is not ready. Reopen it and try again.");
+    }
+    // Fit changes only the browser viewport; it does not save or alter graph data.
+    fitView.click();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+
+    const nodes = Array.from(flow.querySelectorAll<HTMLElement>(".react-flow__node"));
+    const edges = Array.from(flow.querySelectorAll<SVGElement>(".react-flow__edge"));
+    if (nodes.length !== nodeCount || edges.length !== edgeCount || nodes.length === 0) {
+        throw new Error("Diagram capture: The diagram has not finished rendering. Try again.");
+    }
+    const area = flow.getBoundingClientRect();
+    const visible = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.left >= area.left - 2 && rect.top >= area.top - 2 &&
+            rect.right <= area.right + 2 && rect.bottom <= area.bottom + 2;
+    };
+    if (!nodes.every((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && visible(node);
+    }) || !edges.every(visible)) {
+        throw new Error("Diagram capture: Fit the complete diagram into view, then try again.");
+    }
+    const contentNodes = nodes.filter((node) =>
+        !node.classList.contains("react-flow__node-swimlanegroup") &&
+        !node.classList.contains("react-flow__node-system_boundary")
+    );
+    if (contentNodes.some((node, index) => contentNodes.slice(index + 1).some((other) => {
+        const a = node.getBoundingClientRect();
+        const b = other.getBoundingClientRect();
+        return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
+    }))) {
+        throw new Error("Diagram capture: Some activities overlap. Adjust the layout and try again.");
+    }
+    try {
+        return await toPng(exportRoot, {
+            backgroundColor: "#ffffff",
+            filter: (node) => !(node instanceof Element && (
+                node.classList.contains("react-flow__minimap") ||
+                node.classList.contains("react-flow__controls") ||
+                node.classList.contains("react-flow__background")
+            )),
+        });
+    } catch {
+        throw new Error("Diagram capture: Could not export the PNG. Try again.");
+    }
+};
+
 export const HitlPanel: React.FC<Props> = ({ diagramId }) => {
     const [, setChatbotOpen] = useAtom(chatbotOpenAtom);
     const { data: diagramData, isSuccess: hasDiagramData } = useDiagram(diagramId);
@@ -71,6 +171,9 @@ export const HitlPanel: React.FC<Props> = ({ diagramId }) => {
         message: string;
     } | null>(null);
     const [revisionToRestore, setRevisionToRestore] = useState<HitlRevision | null>(null);
+    const [detectionResult, setDetectionResult] = useState<ErrorDetectionResponse | null>(null);
+    const [detectionError, setDetectionError] = useState<string | null>(null);
+    const [copyFeedback, setCopyFeedback] = useState<{ index: number; message: string } | null>(null);
     const activeOperation = useHitlOperation((state) => state.activeOperation);
     const pendingEditorSaves = useEditorPersistence(
         (state) => state.pendingByDiagram[diagramId] ?? 0,
@@ -85,9 +188,71 @@ export const HitlPanel: React.FC<Props> = ({ diagramId }) => {
         () => revisions.data?.revisions.find((revision) => revision.is_current) ?? null,
         [revisions.data],
     );
+    const detectionIssues = detectionResult ? parseDetectionIssues(detectionResult.response) : null;
+
+    const copyInstruction = async (instruction: string, index: number) => {
+        try {
+            await navigator.clipboard.writeText(instruction);
+            setCopyFeedback({ index, message: "Instruction copied." });
+        } catch {
+            setCopyFeedback({ index, message: "Could not copy. Select the instruction text to copy it manually." });
+        }
+    };
+
+    useEffect(() => {
+        if (
+            pendingEditorSaves > 0 ||
+            activeOperation === "refinement" ||
+            (detectionResult && detectionResult.revision_id !== revisions.data?.current_revision_id)
+        ) {
+            setDetectionResult(null);
+        }
+    }, [activeOperation, detectionResult, pendingEditorSaves, revisions.data?.current_revision_id]);
+
+    const detectionMutation = useMutation({
+        mutationFn: async () => {
+            return runHitlOperation("detect", async () => {
+                await waitForEditorPersistence(diagramId);
+                if (!currentRevision?.revision_id) {
+                    throw new Error("Diagram capture: Sync the current model before detecting errors.");
+                }
+                const image_data_url = await captureDiagramPng(
+                    diagramData?.nodes?.length ?? 0,
+                    diagramData?.edges?.length ?? 0,
+                );
+                const result = await generatorPost<ErrorDetectionResponse>("/v1/detect-errors", {
+                    system_id: systemId,
+                    revision_id: currentRevision.revision_id,
+                    diagram_id: diagramId,
+                    image_data_url,
+                });
+                return result.data;
+            });
+        },
+        onSuccess: (result) => {
+            setDetectionResult(result);
+            setDetectionError(null);
+            setCopyFeedback(null);
+        },
+        onError: (error) => {
+            setDetectionResult(null);
+            setDetectionError(
+                error instanceof Error && error.message.startsWith("Diagram capture:")
+                    ? error.message.replace("Diagram capture: ", "")
+                    : isAxiosError(error) && error.response?.status === 409
+                    ? String(error.response.data?.detail ?? "The model changed. Sync with AI, then detect errors again.")
+                    : Object.values(useEditorPersistence.getState().failures).some(
+                        (failure) => failure.diagramId === diagramId,
+                    )
+                    ? "A recent editor change was not saved. Retry it before detecting errors."
+                    : "Error detection failed. Please try again.",
+            );
+        },
+    });
 
     const syncMutation = useMutation({
         mutationFn: async () => {
+            setDetectionResult(null);
             await runHitlOperation("sync", async () => {
                 await waitForEditorPersistence(diagramId);
                 await generatorPost("/v1/synchronize-human-edit", {
@@ -127,6 +292,7 @@ export const HitlPanel: React.FC<Props> = ({ diagramId }) => {
 
     const restoreMutation = useMutation({
         mutationFn: async (revisionId: string) => {
+            setDetectionResult(null);
             await runHitlOperation("restore", async () => {
                 await restoreAfterEditorSaves(diagramId, systemId, revisionId);
             });
@@ -222,6 +388,32 @@ export const HitlPanel: React.FC<Props> = ({ diagramId }) => {
                                     <Bot size={16} />
                                     <span className="pl-2">Open AI Refinement</span>
                                 </Button>
+                                <Button
+                                    className="w-full"
+                                    variant="outlined"
+                                    color="neutral"
+                                    onClick={() => {
+                                        setDetectionResult(null);
+                                        setDetectionError(null);
+                                        detectionMutation.mutate();
+                                    }}
+                                    disabled={
+                                        !systemId ||
+                                        !currentRevision ||
+                                        revisionOperationPending ||
+                                        pendingEditorSaves > 0 ||
+                                        hasEditorSaveFailure
+                                    }
+                                >
+                                    {activeOperation === "detect" ? (
+                                        <CircularProgress size="sm" />
+                                    ) : (
+                                        <>
+                                            <ScanSearch size={16} />
+                                            <span className="pl-2">Detect Errors</span>
+                                        </>
+                                    )}
+                                </Button>
                             </div>
                             <div className="text-sm text-stone-600">
                                 Use each editor's own save action when it appears. Once your
@@ -250,6 +442,44 @@ export const HitlPanel: React.FC<Props> = ({ diagramId }) => {
                                 <Alert color={feedback.tone} variant="soft">
                                     {feedback.message}
                                 </Alert>
+                            ) : null}
+                            {detectionError ? (
+                                <Alert color="danger" variant="soft">{detectionError}</Alert>
+                            ) : null}
+                            {detectionResult ? (
+                                <div className="min-w-0 rounded-md border border-stone-200 p-3">
+                                    <div className="text-sm font-semibold">Error Agent suggestions</div>
+                                    <div className="break-all text-xs text-stone-500">
+                                        Analyzed revision: {detectionResult.revision_id}
+                                    </div>
+                                    {detectionIssues ? (
+                                        <div className="mt-2 flex max-h-80 flex-col gap-3 overflow-y-auto">
+                                            {detectionIssues.map((finding, index) => (
+                                                <div key={index} className="min-w-0 rounded-md border border-stone-200 p-3 text-sm">
+                                                    <div className="font-semibold">Issue</div>
+                                                    <div className="whitespace-pre-wrap break-words text-stone-700">{finding.issue}</div>
+                                                    <div className="mt-2 font-semibold">Explanation</div>
+                                                    <div className="whitespace-pre-wrap break-words text-stone-700">{finding.explanation}</div>
+                                                    <div className="mt-2 font-semibold">Suggested refinement instruction</div>
+                                                    <Textarea className="mt-1" value={finding.instruction} minRows={2} readOnly />
+                                                    <Button className="mt-2" size="sm" variant="outlined" onClick={() => void copyInstruction(finding.instruction, index)}>
+                                                        Copy instruction
+                                                    </Button>
+                                                    {copyFeedback?.index === index ? (
+                                                        <div className="mt-1 text-xs text-stone-600">{copyFeedback.message}</div>
+                                                    ) : null}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap break-words text-sm text-stone-700">
+                                            {detectionResult.response}
+                                        </div>
+                                    )}
+                                    <div className="mt-2 text-xs text-stone-600">
+                                        Review the advice, then copy any suggested instruction into AI Refinement. You can edit it or ignore it.
+                                    </div>
+                                </div>
                             ) : null}
                         </div>
                     </Card>

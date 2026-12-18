@@ -288,6 +288,7 @@ def call_openai(
     *,
     response_format: Optional[Dict[str, Any]] = None,
     require_structured_output: bool = False,
+    auto_activity_response_format: bool = True,
 ) -> str:
     run_id = f"call_openai_{uuid.uuid4().hex[:8]}"
     # region agent log
@@ -311,7 +312,7 @@ def call_openai(
             "model": model,
         }
         structured_response_format = response_format
-        if structured_response_format is None and model in {"gpt-4o-mini", "gpt-4o"} and _is_activity_prompt(prompt):
+        if structured_response_format is None and auto_activity_response_format and model in {"gpt-4o-mini", "gpt-4o"} and _is_activity_prompt(prompt):
             structured_response_format = _activity_response_format()
 
         if structured_response_format is not None:
@@ -364,6 +365,27 @@ def call_openai(
         })
         # endregion
         raise Exception("Failed to call LLM, error " + str(e))
+
+
+def call_openai_vision(*, model: str, prompt: str, image_data_url: str) -> str:
+    """One plain-text vision call for advisory review; existing callers use call_openai."""
+    client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"), max_retries=0)
+    completion = client.chat.completions.create(
+        model=model,
+        reasoning_effort="medium",
+        store=False,
+        messages=[{
+            "role": "user",
+            "content": [
+                {"type": "text", "text": prompt},
+                {"type": "image_url", "image_url": {"url": image_data_url, "detail": "high"}},
+            ],
+        }],
+    )
+    content = _extract_message_content(completion)
+    if not content or not content.strip():
+        raise ValueError("The Error Agent returned an empty response.")
+    return content
 
 
 def call_groq(model: str, prompt: str) -> str:

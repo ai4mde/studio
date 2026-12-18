@@ -41,8 +41,9 @@ export const refinementErrorMessage = (error: unknown): string => {
 export const ChatbotWindow: React.FC = () => {
     const [chatbotOpen, setChatbotOpen] = useAtom(chatbotOpenAtom);
     const close = () => setChatbotOpen(false);
-    const diagramMatch = useMatch("/process-generation/diagram/:diagramId");
-    const diagramId = diagramMatch?.params?.diagramId;
+    const generationDiagramMatch = useMatch("/process-generation/diagram/:diagramId");
+    const projectDiagramMatch = useMatch("/diagram/:diagramId");
+    const diagramId = generationDiagramMatch?.params?.diagramId ?? projectDiagramMatch?.params?.diagramId;
     const { data: diagramData } = useDiagram(diagramId ?? "");
     const { sendMessage, lastJsonMessage, readyState } = useWebSocket(
         `${wsURL}/chat/changes/demo`,

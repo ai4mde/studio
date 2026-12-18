@@ -62,6 +62,13 @@ class SynchronizeHumanEditRequest(Schema):
     system_id: str
 
 
+class DetectErrorsRequest(Schema):
+    system_id: str
+    revision_id: str
+    diagram_id: str
+    image_data_url: str
+
+
 class CandidateNodePosition(Schema):
     x: int
     y: int
@@ -172,6 +179,26 @@ def refine_model(request, body: RefineModelRequest):
             {"error": "refinement_or_import_failed", "detail": str(exc)},
             status=502,
         )
+
+
+@api.post("/detect-errors", auth=generator_write_auth, tags=["experiments"])
+def detect_model_errors(request, body: DetectErrorsRequest):
+    """Review the current synchronized model without modifying it."""
+    from model.error_agent import ErrorDetectionConflictError, detect_errors
+
+    try:
+        return JsonResponse(detect_errors(
+            system_id=body.system_id,
+            revision_id=body.revision_id,
+            diagram_id=body.diagram_id,
+            image_data_url=body.image_data_url,
+        ))
+    except ErrorDetectionConflictError as exc:
+        return JsonResponse({"error": "detection_conflict", "detail": str(exc)}, status=409)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    except Exception:  # noqa: BLE001
+        return JsonResponse({"error": "error_detection_failed"}, status=502)
 
 
 @api.post("/select-candidate", auth=generator_write_auth, tags=["experiments"])

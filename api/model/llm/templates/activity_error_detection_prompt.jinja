@@ -1,0 +1,17 @@
+Review the attached UML activity diagram against the original business process description. The description defines the intended behavior; the image shows the current model.
+
+Check required business activities, their supported order, and the behavior of each decision branch. Follow the visible arrows before claiming that a connection or activity is missing. Accept equivalent wording and modeling structures. Report only clear, consequential discrepancies supported by both inputs.
+
+For each distinct issue, return:
+Issue: Briefly identify the modeling error.
+Explanation: Explain why the current model conflicts with the original process description, how the process should behave instead, and what existing behavior should remain unchanged.
+Suggested refinement instruction: Provide a concise, directly actionable natural-language instruction that the user can copy into AI Refinement. Use one or two sentences whenever possible. Specify only the necessary changes, their position or condition, and any essential behavior to preserve. Do not repeat the explanation or restate the entire business process.
+
+For example, a suggested refinement instruction could be: Add "Record approved leave" before "Notify employee of approval" in the approved branch. Keep the rejection branch unchanged.
+
+Move detailed explanations and descriptions of the expected behavior into the Explanation section.
+
+Before responding, discard unsupported or duplicate issues and check that each suggested instruction resolves its issue without contradicting the explanation. Do not give node or edge editing commands. If there are no verified issues, respond only: "No clear modeling errors found."
+
+Original process description:
+{{ process_text }}
